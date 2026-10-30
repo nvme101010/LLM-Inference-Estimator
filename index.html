@@ -270,6 +270,7 @@
   .srv .cap b{color:var(--ink-2); font-weight:600}
   .srv a{color:var(--accent-ink); text-underline-offset:2px}
   .srv .srvgrid{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); padding:0 18px; margin-top:12px}
+  .srv .srvgh{padding:0 18px; margin:14px 0 -4px}
   @media (max-width:900px){ .srv .srvgrid{grid-template-columns:repeat(2,minmax(0,1fr))} }
   @media (max-width:440px){ .srv .srvgrid{grid-template-columns:1fr} }
   .srv .hint{padding:0 18px 16px; margin-top:12px}
@@ -858,6 +859,18 @@
           <div class="hint">NVIDIA guidance puts 2, 4 or 8 GPUs in a two-socket server and sizes the CPUs, memory and storage around them, from NVIDIA's recommendations for certified inference servers and the servers HPE builds for Private Cloud AI.</div>
         </div>
         <div>
+          <p class="eyebrow">Nodes <span class="i" data-tip="nodes" tabindex="0">i</span></p>
+          <div class="seg" id="nodes" role="group" aria-label="The most servers one model may run on">
+            <button data-v="1" aria-pressed="false">1</button>
+            <button data-v="2" aria-pressed="false">2</button>
+            <button data-v="4" aria-pressed="false">4</button>
+            <button data-v="8" aria-pressed="true">8</button>
+            <button data-v="16" aria-pressed="false">16</button>
+            <button data-v="32" aria-pressed="false">32</button>
+          </div>
+          <div class="hint">The most servers one model may run on. A second server is used only when one can't serve everyone; each runs whole copies of the model, so the servers need no special link between them.</div>
+        </div>
+        <div>
           <p class="eyebrow">System memory <span class="i" data-tip="memSet" tabindex="0">i</span></p>
           <div class="seg" id="memset" role="group" aria-label="System memory">
             <button data-v="0" aria-pressed="false">Least memory</button>
@@ -930,10 +943,10 @@
           </div>
           <div class="mgroup">
             <p class="mhead">Sizing</p>
-            <details class="mitem"><summary>Single node</summary><div class="mtext"><p>This estimates one server of up to 8 GPUs for each model. Every model's result is at most a single node; multi-node deployments and NVL rack-scale systems are not covered. With several models, their copies share servers (see Several models). If one node of a board can't serve every user, its row says how many it does serve. For production, plan at least one more node (or replica) than this, so the service keeps running if one fails or is being updated.</p></div></details>
+            <details class="mitem"><summary>Nodes</summary><div class="mtext"><p>Each server (node) holds up to 8 GPUs. When one server of a board can't serve every user, the model runs on more servers of the same build, up to <b>Nodes</b> in Advanced settings (8 by default; 1 sizes a single node, as before 1.12.0): every server but the last full, the last at the smallest size the board comes in. Each server runs whole copies of the model. A copy never spans servers, so each runs as fast as on one server, and the servers need only the network that brings requests in, with a load balancer spreading users over the copies. A second server is taken only when one can't do the job, then a third, and so on: the suggestion is the board that does it on the fewest servers, then with the least GPU memory. If even that many servers can't serve every user, the row says how many they do serve. With several models, their copies share servers (see Several models). One copy spread over several servers, and NVL rack-scale systems, are not covered. For production, plan at least one more node (or replica) than this, so the service keeps running if one fails or is being updated.</p></div></details>
             <details class="mitem"><summary>Suggestion and capacity</summary><div class="mtext"><p>Every board is tried at 1, 2, 4 and 8 GPUs per copy (splitting a copy only across NVLink boards), with as many copies as the node's 8 GPUs allow. The suggestion is the node that serves every user within the speed goal at the cautious end of the estimate (speed per user at the low end of its likely range, first token at the slow end), with the least GPU memory in total (on any one board, the fewest GPUs). If no node serves everyone within the goal, it is the full node that serves the most users. GPU counts round up to what can be bought: H200 NVL servers take 1, 2, 4 or 8 cards, so 3 rounds up to 4 and 5 to 7 round up to 8; but an NVLink bridge joins at most 4 of them, so one copy of a model spans at most 4, and 8 cards run two copies (unless Pipeline across bridge groups is on: then one copy may span all 8 as two pipeline stages, and 8 is also tried).</p><p>The HGX H200, HGX B200 and HGX B300 ship only as 8-GPU systems, with all 8 GPUs joined through NVSwitch. RTX PRO 4500 servers hold any number of cards up to 5 (HPE's limit); because of the split rule above, one copy of a model uses at most 4 of them, and the fifth can run another copy. Spare GPUs run extra copies of the model. <b>Room for</b> (<b>Handles up to</b> in the summary) is the most users the node holds at the current prompt and reply lengths while fitting in memory and, with a goal, still reaching it on the estimate; when the goal is the limit, it also says how many memory alone would hold.</p></div></details>
             <details class="mitem"><summary>Copies (replicas)</summary><div class="mtext"><p>For more users, the page runs more copies of the model on the node's GPUs instead of splitting one copy wider. Each copy has its own GPUs and an even share of the users, so memory, the bar and the breakdown describe one copy, while GPU count, output and capacity add up across all of them. Copies don't exchange data while generating, so they need no direct GPU-to-GPU link between them; that's why PCIe boards run several copies well even though they split a single copy poorly. When two layouts use the same GPUs, the page takes more copies over splitting one wider, on every board: both reach the goal, and copies leave room for more users. A copy is split wider only when memory or the speed goal needs it. When a board needs more GPUs than memory alone calls for, the extra ones are there to reach the speed goal, and the page says so. This assumes requests are spread evenly across the copies.</p></div></details>
-            <details class="mitem"><summary>Several models</summary><div class="mtext"><p>Add up to four models, each with its own users, workloads, precision and speed goal; the controls above set the model whose tab is selected, while overhead, prompt caching and Server apply to all. Every model runs as copies of its own on GPUs of its own, sized as it would be alone but before rounding up to a server size. All the copies are then packed into servers of the board, the widest first, and a server that isn't full shrinks to the smallest size the board comes in; a copy of 4 on H200 NVL cards stays within one bridged group. Spare GPUs run extra copies of the models closest to missing their goals, and each model then uses the fewest GPUs per copy that still meet its goal. A model that one node can't serve keeps a node of its own.</p><p>The suggestion is the board where every model meets its goal with the least GPU memory in all, then the fewest servers; every model runs on the same kind of board. Models don't share GPUs, so each one's speed is its own; they share the servers' CPUs, memory and storage, and each server's storage holds the weights of every model it runs, once each.</p></div></details>
+            <details class="mitem"><summary>Several models</summary><div class="mtext"><p>Add up to four models, each with its own users, workloads, precision and speed goal; the controls above set the model whose tab is selected, while overhead, prompt caching and Server apply to all. Every model runs as copies of its own on GPUs of its own, sized as it would be alone but before rounding up to a server size. All the copies are then packed into servers of the board, the widest first, and a server that isn't full shrinks to the smallest size the board comes in; a copy of 4 on H200 NVL cards stays within one bridged group. Spare GPUs run extra copies of the models closest to missing their goals, and each model then uses the fewest GPUs per copy that still meet its goal. A model that the most servers Nodes allows can't serve keeps that many, full, of its own.</p><p>The suggestion is the board where every model meets its goal with the least GPU memory in all, then the fewest servers; every model runs on the same kind of board. Models don't share GPUs, so each one's speed is its own; they share the servers' CPUs, memory and storage, and each server's storage holds the weights of every model it runs, once each.</p></div></details>
             <details class="mitem"><summary>Server (beta)</summary><div class="mtext"><p>The server sizing is in beta: its rules and figures are still being worked on and may change. Set <b>Server</b> to NVIDIA guidance in Advanced settings and the page follows the inference server recommendations in NVIDIA's Certified Systems Configuration Guide. GPU counts round up to <code>2, 4 or 8</code> per server, split evenly across two CPU sockets (2 or 4 for the RTX PRO 4500, whose servers hold 5), which can change which board is suggested; the HGX systems stay whole 8-GPU systems. Around the GPUs the guide asks for CPUs with PCIe Gen5 and a base clock of 2.0 GHz or more and at least 6 physical cores per GPU, but the page sizes cores as HPE builds the AI worker nodes of HPE Private Cloud AI, its inference platform with NVIDIA: <code>32 physical cores per GPU</code> in a 2- or 4-GPU server and <code>16 per GPU</code> in an 8-GPU one (2 × 32-core CPUs for 2 GPUs, 2 × 64-core for 4 or 8), and <code>16 per GPU</code> at any count for the L4 and RTX PRO 4500.</p><p>The guide also asks for system memory of at least <code>2 × the GPU memory</code> spread over every memory channel of both sockets, each GPU in an x16 slot of its own PCIe generation, PCIe Gen5 switches with 8 GPUs (with one or two per socket the CPUs' own lanes may be enough), one NVMe drive of at least 1 TB per socket and, in NVIDIA's reference architectures, a 1 TB NVMe boot drive, with drives under the same switch or root complex as the GPUs. The guide also covers network cards, remote management and TPM; the page leaves those to the conversation with the customer. The storage figure is the page's own: the <b>usable capacity</b> the model needs, <code>(2 × weights + 100 GB) ÷ 0.8</code>, rounded up (to 10 GB, or a tenth of a TB above 1 TB).</p><p>That is two copies of the weights (the version serving and the next one downloading) and 100 GB for container images, compile caches and the engine's own logs, kept under 80% full, beside an NS204 boot device for the OS. How it is made from drives and RAID is the vendor's choice, so the page doesn't size drives. KV cache offloaded to disk, as NVIDIA Dynamo's KV block manager does, needs a disk tier at least as large as its CPU tier, which should be 100 GB or more and larger than the GPUs' KV cache; the page gives that figure in the storage tooltip only, since few single servers offload to disk. Server amounts are in GB as sold, whatever unit is picked at the top.</p><p>All of these are minimums for planning, and the guide adds that LLM servers should aim above them. An HGX system's CPUs, memory and storage come with it from its manufacturer, so the page leaves them to its spec sheet. The AMD boards are left out of the comparison while Server is set to NVIDIA guidance, since the guide is written for NVIDIA GPUs. A server is NVIDIA-Certified only if it is on NVIDIA's list of certified systems.</p></div></details>
             <details class="mitem"><summary>Concurrent users from traffic</summary><div class="mtext"><p>Requests in progress at once = requests per second × seconds each one takes. A request takes the wait before its first token plus its thinking and reply, streamed at your speed goal's rate; the goal is a minimum speed, so this errs on the high side. The busiest-hour multiple covers traffic that isn't spread evenly through the day; 2× suits a typical workday.</p></div></details>
           </div>
@@ -1908,7 +1921,7 @@ const THINK_LABEL = {always:"always thinks before answering", default:"thinks be
    at most one group, unless Pipeline across bridge groups is on (S.pipe): then a copy can span both,
    tensor-parallel inside each group and pipeline-parallel between them, the stages handing activations
    over PCIe (PCIE_BW).
-   A deployment's GPU count rounds up to one that can be bought: see buyable().
+   A deployment's GPU count rounds up to one that can be bought: see serversFor().
    max = the most GPUs one server of this board holds, where that is fewer than a node's 8: HPE servers
    take up to 5 RTX PRO 4500 Blackwell cards.
    slot = the PCIe generation of the x16 slot each card of a PCIe board needs (NVIDIA's configuration
@@ -1998,10 +2011,10 @@ function hostFor(g){
   }
   return def;
 }
-/* two GPU view answers alike in what it shows: cards, layout, copies, users served, goal and speed (fleets: per model) */
+/* two GPU view answers alike in what it shows: cards, servers, layout, copies, users served, goal and speed (fleets: per model) */
 const sameAnswer = (a, b) => a.models ? a.servers.length===b.servers.length && a.memGB===b.memGB && a.meets===b.meets
     && a.models.every((m, i)=> sameAnswer(m.d, b.models[i].d))
-  : a.fits===b.fits && a.gpus===b.gpus && a.tp===b.tp && a.pp===b.pp && a.reps===b.reps && !!a.partial===!!b.partial
+  : a.fits===b.fits && a.gpus===b.gpus && nodesOf(a)===nodesOf(b) && a.tp===b.tp && a.pp===b.pp && a.reps===b.reps && !!a.partial===!!b.partial
     && a.served===b.served && a.meets===b.meets && (!a.t || !b.t || Math.abs(a.t.perUser - b.t.perUser) < 1e-9*b.t.perUser);
 /* a board as its HPE server holds it: fewer cards, a narrower bridge, and the server's name with it */
 const inHost = g => boardWith(g, hostFor(g));
@@ -2092,6 +2105,7 @@ const DATA_AS_OF = "October 2026";   // when the model and board figures were la
    Bump it with each release tag; add to CHANGES whenever a release changes what the figures come to. */
 const VERSION = "1.11.10";
 const CHANGES = [
+  {v:"1.12.0", what:"A model that one server can't serve now runs on several servers of the same build, up to Nodes in Advanced settings (8 by default; 1 sizes a single node, as before). Each server runs whole copies of the model, so a copy never spans servers and its speed is as on one server. A second server is taken only when no board's one server does the job, so every answer one server gave is unchanged. Where one node used to serve only some of the users, the answer now names the servers that serve them all: Llama 3.1 405B for 128 chat users is 2 × HGX B200, where one served 87. Once several boards need the same number of servers, the one with the least GPU memory is suggested, so many of those answers move from the HGX B300 to the HGX B200."},
   {v:"1.11.2", what:"When no server meets your speed goal, the Servers view now recommends the one that comes closest to it, as the GPU view does. It used to fall back to the least GPU memory, and on 8-GPU systems to 8 copies of the model even for one user: Llama 3.3 70B summarizing 64K-token documents for one user was shown on 2 × H200 NVL at a 19 s first token, where 8 × HGX B200 gets about 2 s."},
   {v:"1.11.0", what:"Fixes from an outside review. A copy of a model is no longer split across a number of GPUs its attention heads don't divide by, since vLLM refuses such a split: Phi-4 runs on 1 or 2 GPUs per copy, and Qwen2.5 7B and GLM-4.7 Flash on up to 4. A prompt read across pipeline stages now takes as long as on one stage, since it passes through each stage in turn; pipelined first-token times used to come out several times too short. The Servers view now follows GPUs per copy and Pipeline across bridge groups in Advanced settings, so with pipelining off (the default) it no longer pipelines a copy across H200 NVL bridge groups. The engine setting shown counts the running replies that share each step with a prompt piece (512 + 16 for 16 users, not 512). With thinking hidden, the daily-traffic helper assumes the speed your answer wait needs. The Servers view's first token now says when the answer starts."},
   {v:"1.10.1", what:"The GPU view now names the HPE server the Servers view recommends. It used to say each board was sized as in the first server that sells it, so 1 × RTX PRO 6000 could be \"sized as in\" a DL380a Gen12 while the Servers view recommended the DL525 Gen13 for the same deployment. It now names the server the Servers view would pick for the board, among the servers in scope, whenever the board does the same there: same cards, layout, copies, users and speed. No figure changes, only the server named. Where TP is set or Pipeline across bridge groups is off, which the Servers view's search ignores, the two views can still recommend different layouts, and so different servers."},
@@ -2142,6 +2156,7 @@ const say = (plain, tech) => S.words==="plain" ? plain : tech;
 const S = { wq:2, wqLbl:"NATIVE", kq:2, tp:1, pp:1, tpo:"auto", pipe:0, chunk:512, ovpct:7, users:16, board:"auto",
             goal:"smooth",
             srv:0,             // Server: 0 = GPUs only, 1 = NVIDIA's guidance for the whole server (see serverFor)
+            nodes:8,           // Nodes: the most servers one model may run on (see serversFor)
             mem:1,             // System memory in the Servers view: 0 = least memory, 1 = one DIMM per channel, 2 = every channel (see memFor)
             view:"srv",        // which answer shows: "srv" = the Servers view (configurations of HPE servers), "gpu" = boards
             scope:null,        // the Servers view's servers in scope: a Set of catalog ids (every server, set at start)
@@ -2564,12 +2579,15 @@ function throughput(g, tp, chunk = S.chunk, users = allUsers(), pp = 1){
 const fitsOn = (g, perGB) => perGB <= g.cap*USABLE;
 
 /* ---------------- deployment ----------------
-   A deployment is one node: copies of the model × GPUs per copy, on one kind of board, NODE GPUs at
-   most. Each copy (replica) is an independent instance serving its share of the users; within a
-   copy the model can be split across up to 8 GPUs (TP). Copies never talk to each other, so they
-   need no direct GPU-to-GPU link between them. Every deployment is judged on fit, speed against the goal, and
-   size. Multi-node deployments are out of scope: a workload one node can't serve is reported as
-   the share of users it does serve (partial), never as several nodes. */
+   A deployment is copies of the model × GPUs per copy, on one kind of board, in as few servers (nodes)
+   as serve everyone: NODE GPUs at most in each. Each copy (replica) is an independent instance serving
+   its share of the users; within a copy the model can be split across up to 8 GPUs (TP) of one server.
+   Copies never talk to each other, so they need no direct GPU-to-GPU link between them, and copies on
+   different servers need nothing between the servers but the network that brings requests in. So a
+   copy runs as fast on its own server as beside others, and a deployment over several servers is sized
+   from the same figures as one. A copy never spans servers. Every deployment is judged on fit, speed
+   against the goal, and size. A workload that the most servers Nodes allows (S.nodes) can't serve is
+   reported as the share of users they do serve (partial). */
 /* How wide one copy can be split. Engines need the split to divide the model's attention heads and
    layer sizes evenly, and 1, 2, 4 and 8 are the splits production deployments run. It is a software
    rule and applies to every board; it is separate from how many cards a server can hold (pop, max). */
@@ -2582,6 +2600,12 @@ const splitsHeads = (m, tp) => tp===1 || ((!m.qh || m.qh % tp===0)
 const headsText = (m, tp) => m.qh && m.qh % tp ? `${m.qh} attention heads` : `${Math.max(...m.kv.filter(g=> !g.state).map(g=> g.heads))} KV heads`;
 const NODE = 8;   // GPUs in one node
 const nodeMax = g => popOf(g) ? Math.max(...popOf(g)) : g.max || NODE;   // fewer on a board whose servers hold fewer
+/* Nodes in Advanced settings: the most servers one model may run on. A deployment on more than one carries
+   nodes (how many) and sizes (the GPUs on each); one on a single server carries neither. */
+const NODE_OPTIONS = [1, 2, 4, 8, 16, 32], NODES_DEFAULT = 8;
+const nodesOf = d => d.nodes || 1;
+/* the servers in words: "2 servers of 8", "3 servers: 8 + 8 + 2" */
+const serversText = d => d.sizes.every(n=> n===d.sizes[0]) ? `${d.nodes} servers of ${d.sizes[0]}` : `${d.nodes} servers: ${d.sizes.join(" + ")}`;
 /* and a copy spans no more than its link joins — unless it may pipeline across the server's bridged groups */
 const splitMax = g => Math.min(nodeMax(g), g.split && !S.pipe ? g.split : NODE);
 /* How a copy of n GPUs on board g is parallelized: tensor-parallel within one bridged group, and
@@ -2607,31 +2631,32 @@ function copyCapacity(g, n, upTo, memOnly){
   while(hi-lo > 1){ const mid = (lo+hi) >> 1; if(ok(mid)) lo = mid; else hi = mid; }
   return lo;
 }
-const closest  = ds => ds.sort((a,b)=> goalGap(a.t)-goalGap(b.t) || a.memGB-b.memGB)[0];
-/* smallest first: the least GPU memory in total, which on one board means the fewest GPUs. At equal
+/* Fewer servers first, then the rest: a second server is taken only when one can't do the job, a third
+   only when two can't, and so on. Within one server nothing changes. */
+const closest  = ds => ds.sort((a,b)=> nodesOf(a)-nodesOf(b) || goalGap(a.t)-goalGap(b.t) || a.memGB-b.memGB)[0];
+/* smallest first: the fewest servers, then the least GPU memory in total, which on one board means the fewest GPUs. At equal
    size, copies beat splitting one copy wider: every board here, NVLink or not, takes the fewest GPUs
    per copy, since the GPUs are bought either way, the goal is already met, and copies leave far more
    room for users (8 copies of an 8B model on an HGX H200 hold 4 × the users of one copy split 8 ways).
    That is how small models are run in production. Then the faster layout wins. */
-const smallest = ds => ds.sort((a,b)=> a.memGB-b.memGB || a.tp-b.tp || b.t.perUser-a.t.perUser)[0];
-/* On one board, within one node: at each size of copy, the fewest copies that serve everyone within
-   the goal, then the smallest of those. If one node can't do that, the full node at the layout that
-   serves the most users within the goal (partial). If no load reaches the goal, the layout that
-   holds everyone and comes closest, else the full node holding as many as it can. If even one user
+const smallest = ds => ds.sort((a,b)=> nodesOf(a)-nodesOf(b) || a.memGB-b.memGB || a.tp-b.tp || b.t.perUser-a.t.perUser)[0];
+/* On one board, in as few servers as Nodes allows: at each size of copy, the fewest copies that serve everyone within
+   the goal, then the smallest of those. If that takes more servers than Nodes allows, the most servers it allows, full,
+   at the layout that serves the most users within the goal (partial). If no load reaches the goal, the layout that
+   holds everyone and comes closest, else the full servers holding as many as they can. If even one user
    can't fit, the largest copy tried, to show how far off it is.
    The size of a copy (TP) can be fixed in Advanced settings. memOnly is the leanest layout that
    merely holds everyone, so the page can say when extra GPUs are there for speed rather than memory. */
-/* A GPU count that can be bought: a size the board's server comes in. So H200 NVL counts are 1, 2, 4
-   or 8 (3 rounds up to 4, 6 to 8), and the 8-GPU systems are always a whole system; the other boards
-   take any count up to a node's 8, or 2, 4 or 8 by NVIDIA's guidance (see popOf). Copies are rounded
-   up to reach it: the spare GPUs run extra copies, which spreads the users thinner and only helps fit
-   and speed. */
-const buyable = (g, n) => popOf(g).includes(n) || n > NODE;   // past a node nothing is offered; the caller drops it
-function buyableCopies(g, tp, reps){
-  if(!popOf(g)) return reps;
-  let n = tp*reps;
-  while(!buyable(g, n)) n += tp;
-  return n/tp;
+/* reps copies of n GPUs on servers of board g, packed as packServers packs one model's copies: every server but
+   the last full, the last at a size the board's server comes in. So H200 NVL counts are 1, 2, 4 or 8 (3 rounds
+   up to 4, 6 to 8), and the 8-GPU systems are always a whole system; the other boards take any count up to a
+   server's 8, or 2, 4 or 8 by NVIDIA's guidance (see popOf). The spare GPUs run extra copies, which spreads the
+   users thinner and only helps fit and speed. round = false: as many GPUs as the copies take. Returns the GPUs
+   on each server. */
+function serversFor(g, n, reps, round = true){
+  const per = Math.floor(nodeMax(g)/n), k = Math.ceil(reps/per), pop = round && popOf(g);
+  const size = c => pop ? Math.min(...pop.filter(p=> p >= c*n)) : c*n;
+  return Array.from({length: k}, (_, i)=> size(i < k-1 ? per : reps - per*(k-1)));
 }
 function deploymentFor(g){
   // a copy can only be as wide as the board's server: 5 RTX PRO 4500s leave room for a split of 4, not 8
@@ -2646,18 +2671,20 @@ function deploymentFor(g){
   const layouts = (memOnly, round = true) => tps.map(tp=>{
     const cap = copyCapacity(g, tp, all, memOnly);
     if(!cap) return null;
-    const reps = Math.ceil(all/cap), copies = round ? buyableCopies(g, tp, reps) : reps;
-    if(tp*copies > nodeMax(g)) return null;      // more than one node holds
-    const d = evaluate(g, tp, copies);
+    const reps = Math.ceil(all/cap), sizes = serversFor(g, tp, reps, round);
+    if(sizes.length > S.nodes) return null;      // more servers than Nodes allows
+    const d = evaluate(g, tp, sizes.reduce((s, n)=> s + n, 0)/tp);
     d.need = tp*reps;                      // GPUs the workload needs, before rounding up to a buyable count
+    if(sizes.length > 1) Object.assign(d, {nodes: sizes.length, sizes});
     return d;
   }).filter(Boolean);
-  /* the full node when it can't serve everyone: each copy loaded with what it can take, at the layout
-     that serves the most. memOnly counts users it merely holds, for when no load reaches the goal. */
+  /* the full servers, as many as Nodes allows, when they can't serve everyone: each copy loaded with what it can
+     take, at the layout that serves the most. memOnly counts users it merely holds, for when no load reaches the goal. */
   const fullNode = memOnly => tps.map(tp=>{
     const per = copyCapacity(g, tp, 1e6, memOnly);
     if(!per) return null;
-    const d = evaluate(g, tp, Math.floor(nodeMax(g)/tp), per);
+    const d = evaluate(g, tp, S.nodes*Math.floor(nodeMax(g)/tp), per);
+    if(S.nodes > 1) Object.assign(d, {nodes: S.nodes, sizes: Array(S.nodes).fill(d.gpus/S.nodes)});
     d.partial = true; d.served = per * d.reps;
     return d;
   }).filter(Boolean).sort((a,b)=> b.served-a.served || a.tp-b.tp || b.t.perUser-a.t.perUser)[0] || null;
@@ -2669,7 +2696,7 @@ function deploymentFor(g){
   const pick = meeting.length ? smallest(meeting)
              : fullNode(false) || (fitting.length ? closest(fitting) : fullNode(true))
              || evaluate(g, tps[tps.length-1], 1, 1);
-  pick.options = meeting.map(d=> ({tp: d.tp, need: d.need}));   // what each split needs within the goal, unrounded (fleetFor)
+  pick.options = meeting.map(d=> ({tp: d.tp, need: d.need, nodes: nodesOf(d)}));   // what each split needs within the goal, unrounded, and on how many servers (fleetFor)
   /* By NVIDIA's guidance, the fewest GPUs a layout of the same size needed before rounding up: when a
      split wins over copies on the same cards for speed, the count is still the rounding's doing */
   const same = (meeting.length ? meeting : fitting).filter(d=> d.need && d.gpus===pick.gpus);
@@ -2708,17 +2735,18 @@ function layoutText(d){
   if(d.reps===1) return d.tp===1 ? "Fits on one GPU" : `1 copy across ${d.tp} GPUs${splitText(d)}`;
   return d.tp===1 ? "1 copy per GPU" : `${d.reps} copies, ${d.tp} GPUs each${splitText(d)}`;
 }
-/* the deployment by name: "2 × H200 NVL", or "1 × 8-GPU HGX H200 system" once it's a whole system */
+/* the deployment by name: "2 × H200 NVL", or "1 × 8-GPU HGX H200 system" once it's a whole system; on several
+   servers, "16 × L40S in 2 servers" (as fleetName) */
 function deployName(d){
   const n = systemsIn(d);
-  return n ? `${n} × ${Math.max(...d.g.pop)}-GPU ${d.g.n} system${n===1 ? "" : "s"}` : `${d.gpus} × ${d.g.n}`;
+  return n ? `${n} × ${Math.max(...d.g.pop)}-GPU ${d.g.n} system${n===1 ? "" : "s"}` : `${d.gpus} × ${d.g.n}${d.nodes ? ` in ${d.nodes} servers` : ""}`;
 }
-/* The suggestion: the node that serves everyone within the goal with the least GPU memory in total
-   (fewer GPUs, then fewer GPUs per copy, then faster, win a tie), splitting a copy only across NVLink boards. Memory is what's
-   being sized, and the smallest setup that does the job is the fairest proxy for the least hardware
-   without pricing. If no node serves everyone within the goal: the one that serves the most users
-   within it, then one that holds everyone and comes closest to it, then the one that holds the most.
-   deps: board → deployment. */
+/* The suggestion: the deployment that serves everyone within the goal on the fewest servers, then with the least
+   GPU memory in total (fewer GPUs, then fewer GPUs per copy, then faster, win a tie), splitting a copy only across
+   NVLink boards. Memory is what's being sized, and the smallest setup that does the job is the fairest proxy for
+   the least hardware without pricing; a second server is taken only when no board's one server does the job. If
+   none serves everyone within the goal: the one that serves the most users within it, then one that holds
+   everyone and comes closest to it, then the one that holds the most. deps: board → deployment. */
 /* one copy split across cards with no direct GPU link (NVLink, or Infinity Fabric on AMD): it works, and is a common setup, but each step pays
    for all-reduces over PCIe. It's flagged and never suggested, but it can be picked. */
 const notRecommended = d => d.fits && d.tp>1 && !d.g.link;
@@ -2736,6 +2764,24 @@ function capacityFor(d){
   const byMem = copyCapacity(d.g, d.tp, 1e6, true);
   const both  = S.goal==="any" ? byMem : copyCapacity(d.g, d.tp, 1e6, false);
   return {perCopy: both, users: both*d.reps, memory: byMem*d.reps, limit: both < byMem ? "speed" : "memory"};
+}
+/* What one full server of board g does at its best split, for a deployment that outgrows it: the most users it
+   serves within the goal (serves; 0 when none reach it), and the most it holds by memory alone (holds). */
+function oneServer(g){
+  const m = activeModel(), per = tp => Math.floor(nodeMax(g)/tp);
+  const tps = (S.tpo==="auto" ? TP_OPTIONS : [S.tpo]).filter(tp=> tp <= splitMax(g) && splitsHeads(m, tp));
+  const most = memOnly => Math.max(0, ...tps.map(tp=> copyCapacity(g, tp, 1e6, memOnly) * per(tp)));
+  return {serves: S.goal==="any" ? most(true) : most(false), holds: most(true)};
+}
+/* why a deployment takes several servers, in a sentence: what one server does, and how the copies spread */
+function nodesWhy(d, all){
+  const one = oneServer(d.g), hasGoal = S.goal!=="any", big = systemOf(d.g);
+  const sv = big ? `One ${big}-GPU ${d.g.n} system` : `One server of ${nodeMax(d.g)} × ${d.g.n}`;
+  const what = one.serves ? `${sv} ${hasGoal ? "serves" : "holds"} at most ${commas(one.serves)} of your ${commas(all)} users${hasGoal ? " within your speed goal" : ""}`
+                          : `${sv} holds at most ${commas(one.holds)} of your ${commas(all)} users, none of them within your speed goal`;
+  return `${what}, so this takes ${serversText(d)}. `
+    + say(`Each copy works on its own, so the servers need no special link between them: a load balancer in front shares the users out. `,
+          `Copies never talk to each other, so the servers need no GPU fabric between them, only the front-end network, with a load balancer spreading requests over the copies. `);
 }
 
 /* ---------------- the Servers view: configurations ----------------
@@ -2812,22 +2858,38 @@ function configFor(sv, x){
       d.partial = d.room < all;
       opts.push(d);
     }
+    /* past one server, up to Nodes (as the GPU view's deploymentFor): the fewest servers of this configuration whose
+       copies serve everyone (hold them, when none reaches the goal), every one but the last full, and the same servers
+       all full, which is their room to grow; when Nodes allows too few, that many full, each copy loaded with what it holds */
+    const per = Math.floor(max/L.n), reps = Math.ceil(all/(capGoal || capMem));
+    if(S.nodes > 1 && reps > per){
+      const full = serversFor(b, L.n, per)[0], lean = reps <= S.nodes*per ? serversFor(b, L.n, reps) : null;
+      const spreads = !lean ? [Array(S.nodes).fill(full)] : lean[lean.length-1]===full ? [lean] : [lean, lean.map(()=> full)];
+      for(const sizes of spreads){
+        const k = sizes.reduce((s, n)=> s + n, 0)/L.n;
+        let d = evalLayout(b, L, k);
+        if(!d.fits){ d = evalLayout(b, L, k, capMem); if(!d.fits) continue; }
+        Object.assign(d, {room: capGoal*k, memRoom: capMem*k, served: Math.min(all, capGoal*k), nodes: sizes.length, sizes});
+        d.partial = d.room < all;
+        opts.push(d);
+      }
+    }
   }
-  /* best: meets the goal for everyone, not split over PCIe, fewest cards, copies over width, then faster;
-     else the option that serves the most within the goal, and when none serves anyone within it, the one
-     that comes closest to it (as the GPU view's closest): one user on 8 copies of TP 1 is no nearer the goal
+  /* best: meets the goal for everyone, not split over PCIe, fewest servers, fewest cards, copies over width, then faster;
+     else the option that serves the most within the goal, and when none serves anyone within it, the one on the fewest
+     servers that comes closest to it (as the GPU view's closest): one user on 8 copies of TP 1 is no nearer the goal
      than on 1 copy of TP 8, and the wider copy is far faster */
   const okOf = d => d.meets && !d.partial;
   const best = opts.slice().sort((a, c)=> (+okOf(c) - +okOf(a)) || (okOf(a)
-      ? (+a.nr - +c.nr) || a.gpus - c.gpus || a.L.n - c.L.n || c.t.perUser - a.t.perUser
-      : (c.served - a.served) || (+a.nr - +c.nr) || nearer(a, c) || a.gpus - c.gpus))[0] || null;
+      ? (+a.nr - +c.nr) || nodesOf(a) - nodesOf(c) || a.gpus - c.gpus || a.L.n - c.L.n || c.t.perUser - a.t.perUser
+      : (c.served - a.served) || (+a.nr - +c.nr) || nodesOf(a) - nodesOf(c) || nearer(a, c) || a.gpus - c.gpus))[0] || null;
   return {sv, x, b, opts, best, fits: !!best, usable: max*b.cap*USABLE, max,
           ok: !!best && best.meets && !best.partial, id: `${sv.id}|${x.board}`};
 }
 const SERVER_MEMO = new Map();
 /* every configuration of every server in the catalog, for the model and settings on screen */
 function allConfigs(){
-  const key = JSON.stringify([specOf(), S.srv, S.ovpct, S.cache, CAL]);
+  const key = JSON.stringify([specOf(), S.srv, S.ovpct, S.cache, S.nodes, CAL]);
   if(!SERVER_MEMO.has(key)){
     if(SERVER_MEMO.size >= 50) SERVER_MEMO.clear();
     SERVER_MEMO.set(key, CATALOG.servers.flatMap(sv=> sv.gpus.map(x=> configFor(sv, x))).filter(Boolean));
@@ -2850,11 +2912,13 @@ const coolOpts = x => x.cooling || [{by: "air", u: null}];
 const cfgU = c => c.x.cooling ? c.x.cooling[0].u : c.sv.u;
 const formOf = c => c.x.cooling ? coolForm(c.x.cooling[0]) : c.sv.form;
 const rackU = c => cfgU(c) ?? 99;
+const rackAll = c => rackU(c)*nodesOf(c.best);   // the rack units of every server its answer takes
 /* the recommendation's order: least GPU memory, then not over PCIe, not pipelined, most room, fewest rack units */
 /* The same order as the GPU view's suggestion: a copy split over PCIe last (the GPU view never suggests one),
-   then the least GPU memory, then not pipelined, fewer GPUs per copy and faster; then most room, fewest rack units. */
-const leanOrder = (a, c)=> (+a.best.nr - +c.best.nr) || a.best.memGB - c.best.memGB || (+a.best.modeled - +c.best.modeled)
-                       || a.best.L.n - c.best.L.n || c.best.t.perUser - a.best.t.perUser || c.best.room - a.best.room || rackU(a) - rackU(c);
+   then the fewest servers, the least GPU memory, then not pipelined, fewer GPUs per copy and faster; then most room,
+   fewest rack units. */
+const leanOrder = (a, c)=> (+a.best.nr - +c.best.nr) || nodesOf(a.best) - nodesOf(c.best) || a.best.memGB - c.best.memGB || (+a.best.modeled - +c.best.modeled)
+                       || a.best.L.n - c.best.L.n || c.best.t.perUser - a.best.t.perUser || c.best.room - a.best.room || rackAll(a) - rackAll(c);
 /* the recommendation among configurations that hold the model (the GPU view's hostFor uses it too) */
 const serverRec = fits => fits.filter(c=> c.ok).sort(leanOrder)[0]
   || fits.slice().sort((a, c)=> (+a.best.nr - +c.best.nr) || c.best.served - a.best.served || nearer(a.best, c.best) || leanOrder(a, c))[0] || null;
@@ -2865,13 +2929,13 @@ function serverAnswer(cfgs){
   const rec = serverRec(fits);
   if(!rec) return {inScope, fits, rec: null};
   const others = fits.filter(c=> c.sv.id!==rec.sv.id);
-  const down = cfgU(rec) ? (others.filter(c=> c.ok && rackU(c) < cfgU(rec)).sort((a, c)=> rackU(a) - rackU(c) || lean(a, c))[0]
-                       || others.filter(c=> rackU(c) < cfgU(rec) && c.best.served > 0).sort((a, c)=> (+a.best.nr - +c.best.nr) || c.best.served - a.best.served)[0] || null) : null;
-  const more = rec.opts.filter(d=> d.gpus > rec.best.gpus && d.meets && !d.partial && !d.nr);
+  const down = cfgU(rec) ? (others.filter(c=> c.ok && rackAll(c) < rackAll(rec)).sort((a, c)=> rackAll(a) - rackAll(c) || lean(a, c))[0]
+                       || others.filter(c=> rackAll(c) < rackAll(rec) && c.best.served > 0).sort((a, c)=> (+a.best.nr - +c.best.nr) || c.best.served - a.best.served)[0] || null) : null;
+  const more = rec.opts.filter(d=> d.gpus > rec.best.gpus && nodesOf(d)===nodesOf(rec.best) && d.meets && !d.partial && !d.nr);
   const roomy = more.slice().sort((a, c)=> c.room - a.room || a.gpus - c.gpus)[0] || null;
   const context = more.slice().sort((a, c)=> c.memRoom - a.memRoom || c.room - a.room)[0] || null;
   const upSame = roomy ? {roomy, context: context && context!==roomy && context.memRoom > roomy.memRoom*1.5 ? context : null} : null;
-  const bigger = others.filter(c=> c.ok && c.best.room > rec.best.room && c.sv.id!==(down && down.sv.id));
+  const bigger = others.filter(c=> c.ok && c.best.room > rec.best.room && nodesOf(c.best) <= nodesOf(rec.best) && c.sv.id!==(down && down.sv.id));
   const bigSv = bigger.sort((a, c)=> c.best.room - a.best.room)[0];
   const upBig = bigSv ? (()=>{
     const on = bigger.filter(c=> c.sv.id===bigSv.sv.id);
@@ -2909,13 +2973,16 @@ function wiringPlain(c, d){
 /* with a configuration, the bridge its copies use; without, every bridge the server takes ("2- or 4-way NVLink") */
 const wiringShort = (c, d) => { const k = linkKind(c.x), b = bridgeOf(c, d);
   return k==="bridge" ? (b ? `${b.n}-way NVLink` : `${c.x.link.kits.map(x=> x.n).join("- or ")}-way NVLink`) : k==="nvswitch" ? "NVSwitch" : k==="fabric" ? "Infinity Fabric" : "PCIe only"; };
-const layoutLine = d => d.reps>1 ? `${d.reps} copies × ${layoutName(d.L)}` : `1 copy · ${layoutName(d.L)}`;
+const layoutLine = d => (d.reps>1 ? `${d.reps} copies × ${layoutName(d.L)}` : `1 copy · ${layoutName(d.L)}`) + (d.nodes ? ` · ${serversText(d)}` : "");
+/* the cards an answer takes: "16 × H200 in 2 servers" */
+const cardsText = d => `${d.gpus} × ${esc(gpuName(d.g))}${d.nodes ? ` in ${d.nodes} servers` : ""}`;
 /* the GPU, not the HGX board it sits on: "8 × H200", not "8 × HGX H200" */
 const gpuName = g => g.n.replace(/^HGX /, "");
 /* fewer cards than the configuration has can hold everyone (an 8-GPU system, a model on one card): say how many */
-const neededLine = d => { const all = allUsers(), p = !systemOf(d.g) && popOf(d.g), least = Math.ceil(all / (d.room / d.reps)) * d.L.n,
-  n = p && p.find(k=> k >= least) || least;   // rounded up to a count HPE builds (6 H200 NVL are bought as 8); an 8-GPU system keeps the count it uses
-  return d.room >= all && n < d.gpus ? `<br><span class="cap">${n} × ${esc(gpuName(d.g))} ${n===1 ? "is" : "are"} needed for your ${plural(all, "user")}</span>` : ""; };
+const neededLine = d => { const all = allUsers();
+  if(d.room < all) return "";
+  const n = serversFor(d.g, d.L.n, Math.ceil(all / (d.room / d.reps)), !systemOf(d.g)).reduce((s, k)=> s + k, 0);   // rounded up to a count HPE builds (6 H200 NVL are bought as 8); an 8-GPU system keeps the count it uses
+  return n < d.gpus ? `<br><span class="cap">${n} × ${esc(gpuName(d.g))} ${n===1 ? "is" : "are"} needed for your ${plural(all, "user")}</span>` : ""; };
 /* what the speed figure rests on: a board with no benchmark of its own, a pipeline, a split over PCIe */
 const speedBasis = d => [d.g.bench ? "" : say("estimated from specs", "extrapolated"), d.modeled ? say("staged split, untested", "pipeline modeled") : "",
                          d.nr ? say("split over a slow link", "split over PCIe") : ""].filter(Boolean);
@@ -3032,7 +3099,11 @@ function coolRow(c, row){
 /* The build for a layout, as one bill of materials: chassis, GPUs and how they're joined, CPUs, memory,
    storage and power, in the order they go on a quote. CPU cores by the fixed per-GPU ratio (coresPerGpu), memory
    and storage by NVIDIA's certified-server guidance. Rows that need a decision are flagged. */
-function buildRows(c, d){ return bomRows(c, d.g, d.gpus, [[d, d.gpus]], flagPills(d)); }
+function buildRows(c, d){
+  if(!d.nodes) return bomRows(c, d.g, d.gpus, [[d, d.gpus]], flagPills(d));
+  /* on several servers, each kind with the ones it stands for, as the fleet card does */
+  return serverGroupsOf(d).map(({n, label})=> `<h4 class="srvh">${label}</h4>` + bomRows(c, d.g, n, [[d, n]], flagPills(d))).join("");
+}
 /* the bill of materials for n cards of board g in configuration c, running parts ([deployment, GPUs here] for
    each model on the server); extra: rows after the GPUs, as [label, value, sub] */
 function bomRows(c, g, n, parts, pills = "", extra = []){
@@ -3082,7 +3153,8 @@ function layoutWhy(c, d){
   const pcie = !d.nr ? "" : d.tpw>1 ? ` The cards have no direct link, so an all-reduce crosses PCIe after every layer; the speed shown reflects that.`
              : ` The cards have no direct link, so each hand-off between stages crosses PCIe.`;
   const fixed = S.tpo!=="auto" ? ` ${S.tpo} GPU${S.tpo===1 ? "" : "s"} per copy, as fixed in Advanced settings.` : "";
-  return how + pcie + fixed;
+  const spread = !d.nodes ? "" : ` ` + nodesWhy(d, allUsers()).trimEnd();
+  return how + pcie + fixed + spread;
 }
 /* a layout with more cards, in words: "8 cards as 2 copies of TP 4" */
 const growText = d => `${d.gpus} cards as ` + (d.reps>1 ? (d.tpw===1 && d.pp===1 ? "one copy per card" : `${d.reps} copies of ${layoutName(d.L)}`) : `one copy, ${layoutName(d.L)}`);
@@ -3102,8 +3174,8 @@ function renderScope(A){
             `<button type="button" class="chip" data-scope="${sv.id}" aria-pressed="${S.scope.has(sv.id)}">${esc(sv.short)}</button>`).join("")
         + `</span></div>`).join("") + `</div>`;
 }
-/* the same server with more cards: the option with the most room that meets the goal for everyone */
-const growOf = c => c.best ? c.opts.filter(d=> d.gpus > c.best.gpus && d.meets && !d.partial && !d.nr).sort((a, b)=> b.room - a.room || a.gpus - b.gpus)[0] || null : null;
+/* the same server (or servers) with more cards: the option with the most room that meets the goal for everyone */
+const growOf = c => c.best ? c.opts.filter(d=> d.gpus > c.best.gpus && nodesOf(d)===nodesOf(c.best) && d.meets && !d.partial && !d.nr).sort((a, b)=> b.room - a.room || a.gpus - b.gpus)[0] || null : null;
 /* The main card: the configuration picked from the list (S.cfg), or else the recommendation. A pick is labelled
    as such, with how it compares and the way back. */
 function renderRec(A, cfgs){
@@ -3116,7 +3188,7 @@ function renderRec(A, cfgs){
     return;
   }
   const c = A.rec;
-  const eyebrow = c.ok ? `<span class="eyebrow-s">Recommended · least GPU memory that meets your goal</span>`
+  const eyebrow = c.ok ? `<span class="eyebrow-s">Recommended · ${c.best.nodes ? "fewest servers that meet" : "least GPU memory that meets"} your goal</span>`
                        : `<span class="eyebrow-s warn">Closest · serves ${commas(c.best.served)} of ${commas(all)} within your goal</span>`;
   el.innerHTML = configCard(c, eyebrow, "", "", cfgs);
 }
@@ -3127,8 +3199,8 @@ function renderPick(A, c, cfgs){
   const eyebrow = !d ? `<span class="eyebrow-s warn">Your pick · won't hold the model</span>`
                 : c.ok ? `<span class="eyebrow-s">Your pick · meets your goal</span>`
                 : `<span class="eyebrow-s warn">Your pick · ${d.served ? `serves ${commas(d.served)} of ${commas(all)} within your goal` : "too slow for your goal"}</span>`;
-  const cmp = !r || !d ? "" : `Against the recommended ${esc(A.rec.sv.short)} (${r.gpus} × ${esc(r.g.n)}): `
-    + `${tpsSpan(d.t.perUser)[0]} vs ${tpsSpan(r.t.perUser).join(" ")} per user, room for ${commas(d.room)} vs ${commas(r.room)}, ${boxTotal(d.memGB)} vs ${boxTotal(r.memGB)} of GPU memory${cfgU(c) && cfgU(A.rec) && cfgU(c)!==cfgU(A.rec) ? `, ${cfgU(c)}U vs ${cfgU(A.rec)}U` : ""}.`;
+  const cmp = !r || !d ? "" : `Against the recommended ${esc(A.rec.sv.short)} (${cardsText(r)}): `
+    + `${tpsSpan(d.t.perUser)[0]} vs ${tpsSpan(r.t.perUser).join(" ")} per user, room for ${commas(d.room)} vs ${commas(r.room)}, ${boxTotal(d.memGB)} vs ${boxTotal(r.memGB)} of GPU memory${cfgU(c) && cfgU(A.rec) && rackAll(c)!==rackAll(A.rec) ? `, ${rackAll(c)}U vs ${rackAll(A.rec)}U` : ""}.`;
   $('svRec').innerHTML = configCard(c, eyebrow, cmp, back, cfgs);
 }
 /* every GPU the card's server takes, each at its best configuration, folded away under the card: the same columns
@@ -3143,7 +3215,7 @@ function gpusBox(c, cfgs){
     + `<span class="cap">Each at its best configuration in this server, ranked as the recommendation is. Click one to see it on this card.</span>`
     + (rows.length ? `<div class="tbl"><table><thead><tr><th scope="col">GPUs</th><th scope="col" class="num">Per user</th><th scope="col" class="num">Room for</th><th scope="col" class="num">GPU memory</th></tr></thead><tbody>`
       + rows.map(o=>{ const d = o.best;
-          return `<tr class="${o.id===c.id ? "sel" : ""}${o.ok ? "" : " dim"}"><th scope="row"><button type="button" class="rowbtn" data-cfg="${esc(o.id)}">${d.gpus} × ${esc(gpuName(d.g))}</button>`
+          return `<tr class="${o.id===c.id ? "sel" : ""}${o.ok ? "" : " dim"}"><th scope="row"><button type="button" class="rowbtn" data-cfg="${esc(o.id)}">${cardsText(d)}</button>`
             + `${d.L.n>1 && !d.nr ? ` · ${wiringShort(o, d)}` : ""}${o===meet[0] ? ` <span class="pill sugg">Best in this server</span>` : ""}${flagPills(d)}</th>`
             + `<td class="num">${tpsSpan(d.t.perUser).join(" ")}${star(d)}</td>`
             + `<td class="num">${o.ok ? commas(d.room) : `<span class="warnx">${d.served ? `${commas(d.served)} of ${commas(all)}` : "none within goal"}</span>`}</td>`
@@ -3186,18 +3258,18 @@ function configCard(c, eyebrow, cmp, back = "", cfgs = []){
     + gpusBox(c, cfgs)
     + `<div class="rec-acts">${back}</div>`;
   const extrap = !d.g.bench;
-  return `<div class="rec-head">${eyebrow}<h2 class="rec-name">${hostLink(HPE_HOSTS.find(h=> h.id===sv.id))}</h2>`
+  return `<div class="rec-head">${eyebrow}<h2 class="rec-name">${d.nodes ? `${d.nodes} × ` : ""}${hostLink(HPE_HOSTS.find(h=> h.id===sv.id))}</h2>`
     + `</div>`
     + (cmp ? `<p class="rec-cmp">${cmp}</p>` : "")
     + `<div class="rec-body">`
     + `<section class="rec-col"><h3 class="colh">Build</h3>${buildRows(c, d)}`
-    + bridgeBays(c, d)
+    + bridgeBays(c, d.nodes ? {...d, gpus: d.sizes[0]} : d)
     + ((c.x.constraints || []).length || (sv.notes || []).length ? `<div class="bom-notes"><span class="sublbl">Before you quote</span><ul class="svnotes">${[...(c.x.constraints || []), ...(sv.notes || [])].map(t=> `<li>${esc(t)}</li>`).join("")}</ul></div>` : "")
     + sourcesLine(sv) + `</section>`
     + `<section class="rec-col"><h3 class="colh">Estimated performance</h3>${statsHtml(d)}`
     + (extrap ? `<p class="cap">${say("Speeds are estimated from the spec sheet", "Speeds are extrapolated")}: the ${esc(d.g.n.replace(" Blackwell", ""))} has no published benchmark here <span class="i" data-tip="extrap" tabindex="0">i</span>. Load-test before quoting them.</p>` : "")
     + (warmParts().length ? `<p class="cap">${cacheNote(warmParts())}</p>` : "")
-    + (grow ? `<p class="rec-grow">Room to grow: ${growText(grow)} in this server serve up to ${commas(grow.room)} users.</p>` : "")
+    + (grow ? `<p class="rec-grow">Room to grow: ${grow.nodes ? `with the last server filled, ${growText(grow)} on ${serversText(grow)}` : `${growText(grow)} in this server`} serve up to ${commas(grow.room)} users.</p>` : "")
     + `<h3 class="colh">Layout</h3><p class="rec-why">${layoutWhy(c, d)}</p>`
     + `</section></div>`
     + gpusBox(c, cfgs) + layoutsBox(c)
@@ -3231,7 +3303,7 @@ function renderAll(A, cfgs){
       + `<th scope="col" class="num">Per user</th><th scope="col" class="num">Room for</th><th scope="col" class="num">GPU memory</th></tr></thead><tbody>`
       + rows.map(x=>{ const c = x.top, d = c.best;
           return `<tr class="${x.sv.id===selSv ? "sel" : ""}${c.ok ? "" : " dim"}"><th scope="row"><button type="button" class="rowbtn" data-cfg="${esc(c.id)}">${esc(x.sv.short)}</button>${tagOf(c)}<br><span class="cap">${esc(formOf(c))}</span></th>`
-            + `<td>${d.gpus} × ${esc(gpuName(d.g))}${d.L.n>1 && !d.nr ? ` · ${wiringShort(c, d)}` : ""}${flagPills(d)}${neededLine(d)}</td>`   // split over PCIe: the pill says so
+            + `<td>${cardsText(d)}${d.L.n>1 && !d.nr ? ` · ${wiringShort(c, d)}` : ""}${flagPills(d)}${neededLine(d)}</td>`   // split over PCIe: the pill says so
             + `<td class="num">${tpsSpan(d.t.perUser).join(" ")}${star(d)}</td>`
             + `<td class="num">${c.ok ? commas(d.room) : `<span class="warnx">${d.served ? `${commas(d.served)} of ${commas(all)}` : "none within goal"}</span>`}</td>`
             + `<td class="num">${boxTotal(d.memGB)}</td></tr>`; }).join("")
@@ -3246,7 +3318,7 @@ function renderAll(A, cfgs){
    furthest from their goals. A configuration here is a server and a board; its answer is that fleet. */
 const FLEET_SRV_MEMO = new Map();
 function fleetConfigs(){
-  const key = JSON.stringify([S.models, S.srv, S.ovpct, S.cache, CAL, S.pipe, S.tpo]);
+  const key = JSON.stringify([S.models, S.srv, S.ovpct, S.cache, S.nodes, CAL, S.pipe, S.tpo]);
   if(!FLEET_SRV_MEMO.has(key)){
     if(FLEET_SRV_MEMO.size >= 20) FLEET_SRV_MEMO.clear();
     FLEET_SRV_MEMO.set(key, CATALOG.servers.flatMap(sv=> sv.gpus.map(x=>{
@@ -3335,7 +3407,7 @@ function renderRecFleet(A, cfgs){
   if(pick && (!A.rec || pick.id!==A.rec.id)){
     const back = `<button type="button" class="linkbtn" data-cfg="">Back to the recommendation</button>`, r = A.rec;
     if(!pick.fits){ el.innerHTML = `<span class="eyebrow-s warn">Your pick · won't hold every model</span><h2 class="rec-name">${hostLink(HPE_HOSTS.find(h=> h.id===pick.sv.id))}</h2>`
-      + `<p class="rec-why">With ${esc(pick.x.board)}, at least one of the models needs more than one ${pick.sv.short} holds. Each model must fit on one server.</p><div class="rec-acts">${back}</div>`; return; }
+      + `<p class="rec-why">With ${esc(pick.x.board)}, a copy of at least one of the models needs more than one ${pick.sv.short} holds. A copy of each model must fit on one server.</p><div class="rec-acts">${back}</div>`; return; }
     const eyebrow = pick.ok ? `<span class="eyebrow-s">Your pick · meets every model's goal</span>` : `<span class="eyebrow-s warn">Your pick · ${fleetWithin(pick)} of ${n} models within their goals</span>`;
     const cmp = !r ? "" : `Against the recommended ${r.k > 1 ? `${r.k} × ` : ""}${esc(r.sv.short)} (${r.f.gpus} × ${esc(r.f.g.n)}): ${boxTotal(pick.memGB)} vs ${boxTotal(r.memGB)} of GPU memory, ${fleetRackText(pick)} vs ${fleetRackText(r)}, ${fleetWithin(pick)} vs ${fleetWithin(r)} models within their goals.`;
     el.innerHTML = fleetCard(pick, eyebrow, cmp, back); return;
@@ -3343,7 +3415,7 @@ function renderRecFleet(A, cfgs){
   if(!A.rec){
     el.innerHTML = `<span class="eyebrow-s warn">${S.scope.size ? "No server in scope holds every model" : "No servers in scope"}</span>`
       + `<h2 class="rec-name">${S.scope.size ? "Too big for every server in scope" : "Pick at least one server"}</h2>`
-      + (S.scope.size ? `<p class="rec-why">Each model must fit on one server, and the servers hold one kind of GPU. Add a larger server to the scope, or lower a model's precision or its prompt and reply lengths.</p>` : "");
+      + (S.scope.size ? `<p class="rec-why">A copy of each model must fit on one server, and the servers hold one kind of GPU. Add a larger server to the scope, or lower a model's precision or its prompt and reply lengths.</p>` : "");
     return;
   }
   const c = A.rec;
@@ -3495,7 +3567,19 @@ const KV_TIER_MIN = 100;                          // GB: Dynamo's smallest CPU t
 const GUIDE_URL = "https://docs.nvidia.com/certification-programs/latest/nvidia-certified-configuration-guide.html";
 const HPE_PCAI_URL = "https://www.hpe.com/us/en/collaterals/collateral.a50009216enw.html";
 const CERTIFIED_URL = "https://docs.nvidia.com/certification-programs/latest/nvidia-certified-systems.html";
-function serverFor(d){ return serverOf(d.g, d.gpus, [[d, d.gpus]]); }
+/* the server a deployment runs on; on several, the first (a full one) */
+function serverFor(d){ const n = d.sizes ? d.sizes[0] : d.gpus; return serverOf(d.g, n, [[d, n]]); }
+/* a deployment's servers, alike ones together, as the Servers view's fleet card groups them: [{s, n, from, to, label}],
+   label "" on a single server, else "Each of the 2 servers", "Servers 1 to 2 of 3, each" or "Server 3 of 3" */
+function serverGroupsOf(d){
+  const out = [];
+  (d.sizes || [d.gpus]).forEach((n, j)=>{
+    const last = out[out.length - 1];
+    if(last && last.n===n) last.to = j; else out.push({n, from: j, to: j});
+  });
+  return out.map(x=> ({...x, s: serverOf(d.g, x.n, [[d, x.n]]),
+    label: !d.nodes ? "" : x.to - x.from + 1===d.nodes ? `Each of the ${d.nodes} servers` : x.from===x.to ? `Server ${x.from + 1} of ${d.nodes}` : `Servers ${x.from + 1} to ${x.to + 1} of ${d.nodes}, each`}));
+}
 /* An n-GPU server of board g running parts: [deployment, GPUs it takes here] for each model on it, one
    for a single model. Its storage holds each model's weights once, however many copies run here. */
 function serverOf(g, n, parts){ return systemOf(g) ? {g, n, fixed:true} : sizeServer(g, n, parts); }
@@ -3535,8 +3619,8 @@ function serverRows(s){
    Each model runs on GPUs of its own, as copies of itself, and copies of different models share
    servers. fleetFor(g, specs) sizes the models together on board g:
    1. What each model needs: the layout search as for one model (planFor), without rounding up to a
-      count a server is bought in: the fewest GPUs that serve all its users within its goal. A model the
-      search can't serve whole within its goal (one node serving only some of its users, or the layout
+      count a server is bought in: the fewest servers, then the fewest GPUs, that serve all its users within its goal. A model the
+      search can't serve whole within its goal (the servers Nodes allows serving only some of its users, or the layout
       closest to the goal) keeps that layout as it is (fixed).
    2. The copies are packed into servers of nodeMax GPUs, the widest first, each at the first free place
       that is a multiple of its width. With copies of 1, 2, 4 or 8 GPUs in servers of 2, 4 or 8, every
@@ -3550,10 +3634,10 @@ function serverRows(s){
    For one model that is exactly the layout deploymentFor gives (validation/fleet.mjs checks it). */
 const FLEET_MEMO = new Map();   // planFor's results, by the model's settings, the page's and the board
 function planFor(g, spec){      // run under withSpec(spec)
-  const key = JSON.stringify([{...spec, tp: null}, S.srv, S.ovpct, S.cache, CAL, g.n, g.host && g.host.id, nodeMax(g), g.split, g.link]);   // the split on screen doesn't change the search
+  const key = JSON.stringify([{...spec, tp: null}, S.srv, S.ovpct, S.cache, S.nodes, CAL, g.n, g.host && g.host.id, nodeMax(g), g.split, g.link]);   // the split on screen doesn't change the search
   if(!FLEET_MEMO.has(key)){
     if(FLEET_MEMO.size >= 2000) FLEET_MEMO.clear();
-    const alone = deploymentFor(g), best = (alone.options || []).slice().sort((a, b)=> a.need - b.need || a.tp - b.tp)[0];
+    const alone = deploymentFor(g), best = (alone.options || []).slice().sort((a, b)=> a.nodes - b.nodes || a.need - b.need || a.tp - b.tp)[0];
     FLEET_MEMO.set(key, {alone, users: allUsers(), fixed: !best, tp: best ? best.tp : alone.tp, copies: best ? best.need/best.tp : alone.reps});
   }
   return {...FLEET_MEMO.get(key)};
@@ -3593,6 +3677,12 @@ function fleetFor(g, specs){
       const d = evaluate(g, tp, gpus/tp);
       if(d.meets){ Object.assign(m, {tp, copies: gpus/tp, d}); break; }
     }
+  });
+  /* the servers each model's copies sit on, as deploymentFor counts them for one model (a fixed model keeps its own) */
+  ms.forEach((m, i)=>{
+    if(m.fixed) return;
+    const on = servers.map(s=> s.slots.filter(x=> x===i).length).filter(Boolean);
+    if(on.length > 1) Object.assign(m.d, {nodes: on.length, sizes: on});
   });
   const gpus = servers.reduce((n, s)=> n + s.n, 0);
   return Object.assign(fleet, {servers, gpus, memGB: gpus*g.cap,
@@ -3808,7 +3898,8 @@ function renderVerdict({m, r, tp, reps, totGB, perGB, g, fits, active, picked, s
     // what the suggestion is chosen for, beside it
     lbl = picked ? (notRecommended(active) ? "Your pick · split over PCIe" : "Your pick")
         : notRecommended(active) ? `Best the ${g.host ? g.host.short : g.n} allows · split over PCIe`
-        : active.partial ? "Closest single node · serves the most users"
+        : active.partial ? (S.nodes===1 ? "Closest single node · serves the most users" : `Closest · ${S.nodes} servers serve the most users`)
+        : active.nodes ? `Suggested deployment · fewest servers that ${hasGoal ? "meet your goal" : "hold everyone"}`
         : `Suggested deployment · least GPU memory that ${hasGoal ? "meets your goal" : "fits"}`;
     main = deployName(active);
     why += hostSentence(active) + (warmParts().length ? `Assumes <span class="tipl" data-tip="pcache" tabindex="0">prompt caching</span>. ` : "");
@@ -3820,8 +3911,9 @@ function renderVerdict({m, r, tp, reps, totGB, perGB, g, fits, active, picked, s
     const layout = reps>1
       ? `Runs as <b>${reps} <span class="tipl" data-tip="copies">copies</span></b> of the model on ${tp} GPU${tp>1?"s":""} each, ~${commas(active.upr)} user${active.upr===1 ? "" : "s"} per copy. `
       : "";
-    if(systemOf(g)) why += `The ${g.n} is sold only as ${systemOf(g)}-GPU systems, so this is a whole system. `;
-    if(active.gpus>1 && !active.partial && !forSpeed(active) && !systemOf(g) && !(active.need < active.gpus)){   // more than one GPU because of memory, not speed
+    if(systemOf(g)) why += `The ${g.n} is sold only as ${systemOf(g)}-GPU systems, so this is ${active.nodes ? "whole systems" : "a whole system"}. `;
+    if(active.nodes && !active.partial) why += nodesWhy(active, all);
+    else if(active.gpus>1 && !active.partial && !forSpeed(active) && !systemOf(g) && !(active.need < active.gpus)){   // more than one GPU because of memory, not speed
       const mr = memoryReason(active), On = mr && mr.on[0].toUpperCase() + mr.on.slice(1);
       const then = reps>1 ? `this runs ${reps} copies` : `one copy is split across ${tp}`;
       if(mr) why += mr.over
@@ -3831,7 +3923,7 @@ function renderVerdict({m, r, tp, reps, totGB, perGB, g, fits, active, picked, s
         : `${On} ${mr.verb} room for only ${commas(mr.holds)} of your ${commas(all)} users after the weights. Splitting the model across ${tp} GPUs frees enough for everyone, and ${tp===2 ? "both" : `all ${tp}`} serve every user together. `;
       else if(S.tpo!=="auto") why += `${tp} GPUs per copy is fixed in Advanced settings; fewer would hold everyone. `;
     }
-    if(forSpeed(active) && !active.partial){
+    if(forSpeed(active) && !active.partial && !active.nodes){
       const lean = active.memOnly;
       const short = [tpsLow(lean.t) < goal.tps ? `${tpsSpan(lean.t.perUser).join(" ")} per user` : "",
                      waitHigh(lean.t) <= waitLimit() ? ""
@@ -3841,9 +3933,10 @@ function renderVerdict({m, r, tp, reps, totGB, perGB, g, fits, active, picked, s
     }
     if(active.partial){
       acts = picked ? back : "";
-      why += layout + `<span class="warnx">One node can't serve all ${commas(all)} users${hasGoal && active.meets ? " within your speed goal" : ""}.</span> `
-           + `${picked ? "This one" : "This is the board that comes closest: it"} ${active.meets ? "serves" : "holds"} up to ${commas(active.served)}`
-           + `${hasGoal && !active.meets ? ", below your speed goal" : ""}.`;
+      why += layout + `<span class="warnx">${S.nodes===1 ? "One node" : `${S.nodes} servers, the most Nodes allows,`} can't serve all ${commas(all)} users${hasGoal && active.meets ? " within your speed goal" : ""}.</span> `
+           + `${picked ? "This one" : `This is the board that comes closest: ${S.nodes===1 ? "it" : "they"}`} ${active.meets ? "serve" : "hold"}${picked || S.nodes===1 ? "s" : ""} up to ${commas(active.served)}`
+           + `${hasGoal && !active.meets ? ", below your speed goal" : ""}. `
+           + `${S.nodes < NODE_OPTIONS[NODE_OPTIONS.length-1] ? `Raise <b>Nodes</b> in Advanced settings to spread the copies over more servers.` : ""}`;
     } else if(picked){
       acts = back;
       why += layout + (hasGoal && !active.meets ? `<span class="warnx">Below your speed goal</span> — ${goalText}.` : "");
@@ -3940,18 +4033,20 @@ function renderServer(d){
     body.innerHTML = `<div class="empty">The server is sized once the model fits on a board.</div>`;
     return null;
   }
-  const s = serverFor(d), g = d.g;
+  const groups = serverGroupsOf(d), s = groups[0].s, g = d.g;
+  const where = g.host ? (d.nodes ? `, each an ${hostLink(g.host)}, as one example` : ` in an ${hostLink(g.host)}, as one example`) : "";
   TIPS.srvDisk = srvDiskTip(s.fixed ? null : capParts(s.kvOffGB).join(" ")); TIPS_PLAIN.srvDisk = srvDiskPlain(s.fixed ? null : capParts(s.kvOffGB).join(" "));
   if(s.fixed){
-    cap.innerHTML = `Around <b>${deployName(d)}</b>${g.host ? ` in an ${hostLink(g.host)}, as one example` : ""}.`;
+    cap.innerHTML = `Around <b>${deployName(d)}</b>${where}.`;
     body.innerHTML = `<div class="empty">The ${g.n} is a whole ${s.n}-GPU system: its CPUs, memory and storage come from ${g.host ? `the ${hostLink(g.host)} spec sheet (${g.hostSpec})` : "the manufacturer's spec sheet"}.</div>`;
-    return s;
+    return groups;
   }
-  cap.innerHTML = `Around <b>${deployName(d)}</b>${g.host ? ` in an ${hostLink(g.host)}, as one example` : ""}, by ${guideLink}, with CPU cores as in ${pcaiLink}.`
+  cap.innerHTML = `Around <b>${deployName(d)}</b>${where}, by ${guideLink}, with CPU cores as in ${pcaiLink}.`
     + (g.fab ? ` They are written for NVIDIA GPUs, so for the ${g.n} they are a starting point.` : "");
-  body.innerHTML = `<div class="statstrip srvgrid">${serverRows(s).map(r=> statCell(r.tip, r.k, r.n, r.unit, r.sub)).join("")}</div>`
+  body.innerHTML = groups.map(({s, label})=> (label ? `<p class="eyebrow srvgh">${label}</p>` : "")
+      + `<div class="statstrip srvgrid">${serverRows(s).map(r=> statCell(r.tip, r.k, r.n, r.unit, r.sub)).join("")}</div>`).join("")
     + `<div class="hint">A starting point for a server vendor, not a certification: see ${certLink}.</div>`;
-  return s;
+  return groups;
 }
 
 
@@ -3964,25 +4059,32 @@ function partialPill(d, users, hasGoal, why){
   const txt = `Tops out at ${commas(d.served)} of ${commas(users)}${d.meets ? " users" : ", too slow"}`;
   return `<span class="pill warn" data-tip="partial" data-tiptext="${esc(why)}" tabindex="0">${txt}</span>`;   // hover: this row's own reasons and figures
 }
-/* in the viewer's wording: plain says it in a sales rep's words, technical names the node, its layout and the figures */
+/* in the viewer's wording: plain says it in a sales rep's words, technical names the node, its layout and the figures.
+   With Nodes above 1, the full servers are as many as it allows. */
 function partialWhy(b, d, all, hasGoal){
   const holds = hasGoal && d.meets ? copyCapacity(b, d.tp, 1e6, true) * d.reps : d.served;   // by memory alone, at the same layout
+  const one = S.nodes===1, top = S.nodes===NODE_OPTIONS[NODE_OPTIONS.length-1];
   if(S.words!=="tech"){
-    const most = `${d.gpus} of these GPUs is the most one server takes`;
-    if(!hasGoal) return `${most}, and its memory holds ${commas(d.served)} of your ${commas(all)} users. Serving all ${commas(all)} takes more than one server.`;
-    if(!d.meets) return `${most}, and it holds ${commas(d.served)} of your ${commas(all)} users, all of them too slow for the speed you asked for. Serving all ${commas(all)} takes more than one server.`;
-    return `${most}, and that keeps ${commas(d.served)} of your ${commas(all)} users fast enough. ${holds > d.served ? "More would fit in memory, but they'd slow each other down." : "Its memory holds no more."} Serving all ${commas(all)} takes more than one server.`;
+    const most = one ? `${d.gpus} of these GPUs is the most one server takes` : `${S.nodes} servers of ${d.gpus/S.nodes} of these GPUs are the most the Nodes setting allows`;
+    const it = one ? "it" : "they", its = one ? "its" : "their";
+    const more = `Serving all ${commas(all)} takes more ${one ? "than one server" : "servers"}${top ? "." : ": raise Nodes in Advanced settings."}`;
+    if(!hasGoal) return `${most}, and ${its} memory holds ${commas(d.served)} of your ${commas(all)} users. ${more}`;
+    if(!d.meets) return `${most}, and ${it} hold${one ? "s" : ""} ${commas(d.served)} of your ${commas(all)} users, all of them too slow for the speed you asked for. ${more}`;
+    return `${most}, and that keeps ${commas(d.served)} of your ${commas(all)} users fast enough. ${holds > d.served ? "More would fit in memory, but they'd slow each other down." : `${one ? "Its" : "Their"} memory holds no more.`} ${more}`;
   }
-  const node = `${d.gpus} × ${b.n} is the largest node this board allows (${layoutText(d)}), and it ${d.meets ? "serves" : "holds"} ${commas(d.served)} of your ${commas(all)} users`;
-  if(!hasGoal) return `${node}: that is all its memory holds. Serving everyone takes more than one node, which this table doesn't size.`;
-  if(!d.meets) return `${node}, all of them below your speed goal. Serving everyone takes more than one node, which this table doesn't size.`;
-  const limit = holds > d.served ? `By memory it would hold about ${commas(holds)}; the limit is speed: with more users on it, each one falls below your speed goal.` : `Its memory holds no more.`;
-  return `${node} within your speed goal. ${limit} Serving everyone takes more than one node, which this table doesn't size.`;
+  const node = one ? `${d.gpus} × ${b.n} is the largest node this board allows (${layoutText(d)}), and it ${d.meets ? "serves" : "holds"} ${commas(d.served)} of your ${commas(all)} users`
+                   : `${S.nodes} nodes of ${d.gpus/S.nodes} × ${b.n} are the most Nodes allows (${layoutText(d)}), and they ${d.meets ? "serve" : "hold"} ${commas(d.served)} of your ${commas(all)} users`;
+  const more = `Serving everyone takes more nodes${top ? "" : `: raise Nodes in Advanced settings`}.`;
+  if(!hasGoal) return `${node}: that is all ${one ? "its" : "their"} memory holds. ${more}`;
+  if(!d.meets) return `${node}, all of them below your speed goal. ${more}`;
+  const limit = holds > d.served ? `By memory ${one ? "it" : "they"} would hold about ${commas(holds)}; the limit is speed: with more users on ${one ? "it" : "them"}, each one falls below your speed goal.` : `${one ? "Its" : "Their"} memory holds no more.`;
+  return `${node} within your speed goal. ${limit} ${more}`;
 }
 function renderCards(deps, active, suggested, picked){
   const hasGoal = S.goal!=="any", all = allUsers();
   $('fitcap').innerHTML = (S.tpo==="auto"
-      ? `One node of each board, up to 8 GPUs, sized to serve everyone${hasGoal ? " within your speed goal" : ""}.`
+      ? (S.nodes===1 ? `One node of each board, up to 8 GPUs, sized to serve everyone${hasGoal ? " within your speed goal" : ""}.`
+                     : `Each board on as few servers as serve everyone${hasGoal ? " within your speed goal" : ""}, up to 8 GPUs each and ${S.nodes} servers (Nodes, in Advanced settings).`)
       : `Every board at <b>${S.tpo} GPU${S.tpo>1?"s":""} per copy</b>, fixed in Advanced settings.`)
     + (S.srv ? ` GPU counts follow <b>NVIDIA's server guidance</b> (beta): 2, 4 or 8 per server.` : "")
     + (leftOut().length ? ` The ${leftOut().map(b=> b.n).join(" and ")} ${leftOut().length>1 ? "are" : "is"} left out, since the guidance is written for NVIDIA GPUs.` : "")
@@ -3996,7 +4098,7 @@ function renderCards(deps, active, suggested, picked){
     if(!d.fits) status = `<span class="pill bad">${S.tpo==="auto" ? "Won't fit on a node" : `Not on ${d.tp} GPUs`}</span>`;
     else if(d.partial) status = partialPill(d, all, hasGoal, pw);
     else if(!d.meets) status = `<span class="pill warn">Below goal</span>`;
-    const layout = d.fits ? layoutText(d) : "—";
+    const layout = d.fits ? layoutText(d) + (d.nodes && !systems ? `, ${serversText(d)}` : "") : "—";
     if(!status && slow) status = `<span class="pill bad" data-tip="pcieSlow${b.fab ? "Amd" : ""}" tabindex="0">Not recommended</span><span class="lay">${layout}</span>`;
     else if(slow) status += `<span class="lay nr">not recommended</span>`;
     const linkTxt = b.link ? (b.linkLbl || (systemOf(b) ? "NVLink via NVSwitch · all 8" : "NVLink · 2, 4 or 8")) : `PCIe${slow ? "" : " only"}`;
@@ -4004,7 +4106,7 @@ function renderCards(deps, active, suggested, picked){
     const rounded = d.fits && popOf(b) && !systemOf(b) && d.need < d.gpus;
     /* why memory alone takes more than one GPU: too many users for fewer, or a model too big for fewer */
     let memWhy = "";
-    if(d.fits && d.gpus>1 && !d.partial && !forSpeed(d) && !rounded && !systemOf(b)){
+    if(d.fits && d.gpus>1 && !d.partial && !d.nodes && !forSpeed(d) && !rounded && !systemOf(b)){
       const mr = memoryReason(d);
       const On = mr && mr.on[0].toUpperCase() + mr.on.slice(1);
       if(mr) memWhy = mr.over ? `Too big for ${mr.on}: the model needs ${fmtMem(mr.over.need)}, and only ${fmtMem(mr.over.usable)} is usable (90% of capacity).`
@@ -4019,6 +4121,7 @@ function renderCards(deps, active, suggested, picked){
             S.tpo!=="auto" ? "" : b.split && !S.pipe ? ` Its servers hold up to ${nodeMax(b)} cards, but an NVLink bridge joins at most ${b.split}, so one copy of a model spans at most ${b.split} of them. Turn on <b>Pipeline across bridge groups</b> in Advanced settings to let a copy span all ${nodeMax(b)}.`
             : nodeMax(b) < NODE ? ` Its servers hold up to ${nodeMax(b)} cards${S.srv ? " by NVIDIA's guidance" : ""}, and one copy of a model can be split across at most ${Math.max(...TP_OPTIONS.filter(t=> t<=nodeMax(b)))} of them.` : ""}`
         : d.partial ? pw
+        : d.nodes ? nodesWhy(d, all).trimEnd()
         : forSpeed(d) ? `Fits on ${d.memOnly.gpus} GPU${d.memOnly.gpus===1 ? "" : "s"}, but ${
             tpsLow(d.memOnly.t) < GOALS[S.goal].tps ? `only at ${tpsSpan(d.memOnly.t.perUser).join(" ")} per user`
             : hideThink() ? `the answer starts after ${answerSpan(d.memOnly.t).join(" ")}`
@@ -4299,7 +4402,7 @@ function renderPipeNote(active){
 function hostSentence(d){
   const g = d.g;
   if(!g.host) return "";
-  const s = `In an <b>${hostLink(g.host)}</b> (${g.hostSpec}). `
+  const s = `${d.nodes ? "Each server is an" : "In an"} <b>${hostLink(g.host)}</b> (${g.hostSpec}). `
     + (g.est ? `<span class="warnx">Card count to confirm: ${g.est}.</span> ` : "");
   if(d.pp>1) return s + `One copy spans its ${d.pp} NVLink bridge groups${g.kits ? ` (${d.pp} × ${kitFor(g.kits, d.tpw).name})` : ""}: tensor-parallel across the ${d.tpw} cards of each group and ${d.pp} pipeline stages between them. `;
   if(g.split && d.tp>1) return s + `Each copy sits inside one NVLink bridge group${g.kits ? ` (${kitFor(g.kits, d.tp).name})` : ""}, tensor-parallel across its ${d.tp} cards${d.reps>1 ? `, one copy per group` : ""}. `;
@@ -4309,11 +4412,11 @@ function hostSentence(d){
 
 /* the collapsed Advanced header still says what's set, and how much differs from the defaults */
 function renderAdvState(){
-  const changed = [S.kq!==2, S.tpo!=="auto", S.pipe, S.chunk!==S.chunkBase, S.ovpct!==7, !S.cache, S.srv, S.mem!==1].filter(Boolean).length;
+  const changed = [S.kq!==2, S.tpo!=="auto", S.pipe, S.chunk!==S.chunkBase, S.ovpct!==7, !S.cache, S.srv, S.nodes!==NODES_DEFAULT, S.mem!==1].filter(Boolean).length;
   const many = S.models.length > 1;   // with several models, say which settings are the shown model's and which every model's
   $('advState').innerHTML = (changed ? `<b>${changed} changed</b> · ` : "") + (many ? `${esc(specName(S.models[S.edit]))}: ` : "")
     + `KV ${kqLabel()} · TP ${S.tpo==="auto" ? "auto" : S.tpo}${S.pipe ? " · pipeline across bridges" : ""} · ${CHUNK_NAME[S.chunk]} · ${many ? "all models: " : ""}${S.ovpct}% overhead · prompt caching ${S.cache ? "on" : "off"}${S.words==="tech" ? " · technical wording" : ""}${S.tunit==="s" ? " · times in seconds" : ""}`
-    + ` · ${S.srv ? "server by NVIDIA guidance (beta)" : "GPUs only"} · memory: ${MEM_NAME[S.mem]}`;
+    + ` · ${S.srv ? "server by NVIDIA guidance (beta)" : "GPUs only"} · up to ${plural(S.nodes, "node")} · memory: ${MEM_NAME[S.mem]}`;
 }
 
 /* ---------------- several models on the page ----------------
@@ -4449,7 +4552,7 @@ function renderFleetVerdict(fleets, f, picked){
       + (idle ? `${plural(idle, "GPU")} ${idle===1 ? "is" : "are"} left free. ` : "");
     for(const m of ms){
       const name = esc(specName(m.spec));
-      if(m.d.partial) why += `<span class="warnx">${name}: one node ${m.d.meets ? "serves" : "holds"} up to ${commas(m.d.served)} of its ${commas(m.users)} users${m.d.meets ? "" : ", below its speed goal"}.</span> `;
+      if(m.d.partial) why += `<span class="warnx">${name}: ${S.nodes===1 ? `one node ${m.d.meets ? "serves" : "holds"}` : `${S.nodes} nodes ${m.d.meets ? "serve" : "hold"}`} up to ${commas(m.d.served)} of its ${commas(m.users)} users${m.d.meets ? "" : ", below its speed goal"}.</span> `;
       else if(!m.d.meets) why += `<span class="warnx">${name} is below its speed goal.</span> `;
     }
     if(nr.length) why += `<span class="badx">Not recommended:</span> ${nr.map(m=> esc(specName(m.spec))).join(" and ")} split${nr.length===1 ? "s" : ""} a copy across cards with no ${fabric(f.g)}, so they coordinate over PCIe after every layer; the speed shown reflects that. `;
@@ -4569,7 +4672,7 @@ function renderFleetServers(f){
 /* every board with every model on it: one row each, the reasoning behind its count under a chevron */
 function renderFleetCards(fleets, active, suggested, picked){
   const n = S.models.length;
-  $('fitcap').innerHTML = `Each board with every model on it: up to one node per model, copies of different models sharing servers, sized to serve every model's users within its speed goal.`
+  $('fitcap').innerHTML = `Each board with every model on it: up to ${S.nodes===1 ? "one node's" : `${S.nodes} nodes'`} worth of GPUs per model, copies of different models sharing servers, sized to serve every model's users within its speed goal.`
     + (S.srv ? ` GPU counts follow <b>NVIDIA's server guidance</b> (beta): 2, 4 or 8 per server.` : "")
     + (leftOut().length ? ` The ${leftOut().map(b=> b.n).join(" and ")} ${leftOut().length>1 ? "are" : "is"} left out, since the guidance is written for NVIDIA GPUs.` : "")
     + ` Boards marked <i>speed extrapolated</i> have no benchmark of their own (<a href="${VALIDATION_URL}" target="_blank" rel="noopener">validation</a>).`
@@ -4775,6 +4878,7 @@ wireSeg('chunk','chunk');
 wireSeg('tp','tpo');
 wireSeg('pipe','pipe');
 wireSeg('srv','srv');
+wireSeg('nodes','nodes');
 wireSeg('memset','mem');
 function kqLabel(){ return $('kq').querySelector(`[data-v="${S.kq}"]`).dataset.lbl; }
 
@@ -5025,7 +5129,7 @@ let DL = null;   // claude.ai's downloads capability, when this page runs there
 /* The address holds only what differs from the defaults: the version first, then the page's settings and
    each model's. Model 1's keys are as they have always been; model k's are the same keys with k appended
    (m2, u2…). KEY_ORDER keeps a one-model link exactly as earlier versions wrote it. */
-const KEY_ORDER = ["v","m","c","u","w","p","r","cb","x","th","tv","wq","g","kv","tp","pp","ck","ov","pc","sv","mm","vw","hs","cf","sh","fr","b","tf","tx","e"];   // tx: technical wording · e: the model the controls show, when not the first
+const KEY_ORDER = ["v","m","c","u","w","p","r","cb","x","th","tv","wq","g","kv","tp","pp","ck","ov","pc","sv","nd","mm","vw","hs","cf","sh","fr","b","tf","tx","e"];   // tx: technical wording · e: the model the controls show, when not the first
 function stateToHash(){
   saveSpec();
   const out = [["v", VERSION]];               // the estimator the link was made with, first so it reads at a glance
@@ -5033,6 +5137,7 @@ function stateToHash(){
   if(S.ovpct!==7) out.push(["ov", S.ovpct]);
   if(!S.cache) out.push(["pc", "off"]);
   if(S.srv) out.push(["sv", "nv"]);
+  if(S.nodes!==NODES_DEFAULT) out.push(["nd", S.nodes]);
   if(S.words==="tech") out.push(["tx", "on"]);
   if(S.mem!==1) out.push(["mm", S.mem ? "all" : "least"]);
   if(S.view!=="srv") out.push(["vw", S.view]);
@@ -5146,7 +5251,7 @@ function showSpec(){
   workloadSel.value = S.workload; showSeg('chunk', S.chunk); showLengths();
   showUsers(); usersNum.value = S.users;
   $('goal').value = S.goal; updateGoalHint();
-  showSeg('kq', S.kq); showSeg('tp', S.tpo); showSeg('pipe', S.pipe); showSeg('pcache', S.cache); showSeg('srv', S.srv); showSeg('memset', S.mem);
+  showSeg('kq', S.kq); showSeg('tp', S.tpo); showSeg('pipe', S.pipe); showSeg('pcache', S.cache); showSeg('srv', S.srv); showSeg('nodes', S.nodes); showSeg('memset', S.mem);
   ovSlider.value = S.ovpct; syncOv();
   renderMix(); syncTrafficInputs();
 }
@@ -5174,6 +5279,7 @@ function applyHash(){
     S.ovpct = q.has("ov") && ov>=0 && ov<=25 ? ov : 7;
     S.cache = q.get("pc")==="off" ? 0 : 1;
     S.srv = q.get("sv")==="nv" ? 1 : 0;
+    S.nodes = NODE_OPTIONS.includes(+q.get("nd")) ? +q.get("nd") : NODES_DEFAULT;
     S.words = q.get("tx")==="on" ? "tech" : loadWords(); syncWords();   // the sender's technical wording, not saved as this viewer's choice; without it, the viewer's own
     S.mem = q.get("mm")==="least" ? 0 : q.get("mm")==="all" ? 2 : 1;
     /* the Servers view is the answer unless the link says otherwise; links made before it existed open as they were, in the GPU view */
@@ -5268,12 +5374,13 @@ function buildSummary(){
   const prec = S.wqLbl==="NATIVE" ? `${m.nat.f}, as released` : S.wqLbl;
   const all = allUsers(), wl = groupNames(), gs = groups();
   const date = new Date().toLocaleDateString('en-US', {year:'numeric', month:'long', day:'numeric'});
-  const head = fits ? deployName(a) + (a.g.host ? ` in an ${a.g.host.n}` : "") : "Too big for one 8-GPU node";
-  const role = fits ? (L.picked ? (notRecommended(a) ? "Selected node · split over PCIe" : "Selected node") : a.partial ? "Closest single node" : "Recommended node") : "No single node fits";
+  const head = fits ? deployName(a) + (a.g.host ? `${a.nodes ? ", each an" : " in an"} ${a.g.host.n}` : "") : "Too big for one 8-GPU node";
+  const kind = a && a.nodes ? "deployment" : "node";   // several servers are a deployment; one is a node, as before
+  const role = fits ? (L.picked ? (notRecommended(a) ? `Selected ${kind} · split over PCIe` : `Selected ${kind}`) : a.partial ? (a.nodes ? "Closest deployment" : "Closest single node") : `Recommended ${kind}`) : "No single node fits";
   const short = fits && a.partial
-    ? `One node ${a.meets ? "serves" : "holds"} up to ${commas(a.served)} of the ${commas(all)} users${hasGoal ? (a.meets ? " within the speed goal" : ", below the speed goal") : ""}.` : "";
-  const layout = !fits ? "—" : a.reps>1 ? `${a.reps} copies of the model, ${a.tp} GPU${a.tp>1 ? "s" : ""} each, about ${commas(a.upr)} users per copy`
-    : a.tp>1 ? `One copy split across ${a.tp} GPUs over ${a.g.lname}` : "One copy on one GPU";
+    ? `${a.nodes ? `${a.nodes} servers` : "One node"} ${a.meets ? "serve" : "hold"}${a.nodes ? "" : "s"} up to ${commas(a.served)} of the ${commas(all)} users${hasGoal ? (a.meets ? " within the speed goal" : ", below the speed goal") : ""}.` : "";
+  const layout = !fits ? "—" : (a.reps>1 ? `${a.reps} copies of the model, ${a.tp} GPU${a.tp>1 ? "s" : ""} each, about ${commas(a.upr)} users per copy`
+    : a.tp>1 ? `One copy split across ${a.tp} GPUs over ${a.g.lname}` : "One copy on one GPU") + (a.nodes ? `, on ${serversText(a)}` : "");
   const tf = trafficInUse() ? S.trafficApplied : null;
   // as on the page: what the arriving prompts cost, when it's noticeable
   const between = t && t.between > t.perUser*1.05 ? `; ${fmtTps(t.between)} between prompt reads` : "";
@@ -5294,7 +5401,7 @@ function buildSummary(){
         if(!hasGoal) return which + `${commas(gs[t.slow.i].prompt)}-token prompt${after ? `; ${after}` : ""}`;
         return which + `${ttftVsGoal(t)}${after ? `; ${after}` : ""}`;
       })() + `; estimate ${fmtTime(t.ttft).join(" ")}`],
-    ["GPU memory in all", boxTotal(a.memGB), `${a.gpus} × ${boxMem(a.g)}`],
+    ["GPU memory in all", boxTotal(a.memGB), `${a.gpus} × ${boxMem(a.g)}${a.nodes ? ` in ${a.nodes} servers` : ""}`],
     ["Handles up to", `${commas(L.cap.users)} user${L.cap.users===1 ? "" : "s"}`,
       L.cap.users===0 ? (L.cap.limit==="speed" ? "none within the speed goal" : "none at these lengths")
                       : L.cap.limit==="speed" ? `before the speed goal slips, by the estimate; memory holds ${commas(L.cap.memory)}` : "before memory runs out"],
@@ -5313,14 +5420,16 @@ function buildSummary(){
     ["Speed goal", hasGoal ? goalDesc().replace(/\.$/, "") : "None: the smallest setup that fits"],
     ["Layout", layout],
     ["Advanced", `KV cache ${kqLabel()} · GPUs per copy ${S.tpo==="auto" ? "chosen automatically" : S.tpo}${S.pipe ? " · pipeline across bridge groups on" : ""} · ${CHUNK_NAME[S.chunk]} · ${S.ovpct}% overhead`
-      + ` · ${S.srv ? "server sized by NVIDIA's guidance (beta)" : "GPUs only"}`],
+      + ` · ${S.srv ? "server sized by NVIDIA's guidance (beta)" : "GPUs only"} · up to ${plural(S.nodes, "node")}`],
   ];
-  /* the server, when Server is set to NVIDIA guidance: the page's tiles as a table, or the manufacturer's system */
-  const sv = L.server, server = !sv ? ""
-    : `<section><h2>Server, by NVIDIA's guidance (beta)</h2>`
+  /* the server, when Server is set to NVIDIA guidance: the page's tiles as a table, or the manufacturer's system;
+     on several servers, each kind of server with the ones it stands for */
+  const svs = L.server, sv = svs && svs[0].s, server = !sv ? ""
+    : `<section><h2>${svs[0].label ? "Servers" : "Server"}, by NVIDIA's guidance (beta)</h2>`
       + (sv.fixed
         ? `<p class="memline">The ${esc(sv.g.n)} is a whole ${sv.n}-GPU system: its CPUs, memory and storage come from the manufacturer's spec sheet.</p>`
-        : `<table class="kv">${serverRows(sv).map(r=> `<tr><td>${esc(r.k)}</td><td><b>${esc(r.n)} ${esc(r.unit)}</b> · ${esc(r.sub)}</td></tr>`).join("")}</table>`
+        : svs.map(({s, label})=> (label ? `<p class="memline"><b>${esc(label)}</b></p>` : "")
+            + `<table class="kv">${serverRows(s).map(r=> `<tr><td>${esc(r.k)}</td><td><b>${esc(r.n)} ${esc(r.unit)}</b> · ${esc(r.sub)}</td></tr>`).join("")}</table>`).join("")
           + `<p class="memline">By NVIDIA's Certified Systems Configuration Guide${sv.g.fab ? " (written for NVIDIA GPUs, so a starting point for the " + esc(sv.g.n) + ")" : ""}, with CPU cores as in HPE Private Cloud AI. A starting point for a server vendor, not a certification. In beta: the rules and figures may change.</p>`)
       + `</section>`;
   const memScope = L.reps>1 ? `one of ${L.reps} copies, ${L.tp} GPU${L.tp>1 ? "s" : ""}` : L.tp>1 ? `one copy across ${L.tp} GPUs` : "one GPU";
@@ -5331,7 +5440,7 @@ function buildSummary(){
     const status = !d.fits ? "Won't fit on one node" : d.tp>1 && !g.link ? "Not recommended: PCIe split"
                  : d.partial ? `${d.meets ? "Serves" : "Holds"} ${commas(d.served)} of ${commas(all)} users`
                  : !d.meets ? "Below speed goal" : hasGoal ? "Meets goal (estimated)" : "Fits";
-    const shape = !d.fits ? "—" : d.gpus===1 ? "1 GPU" : layoutText(d);
+    const shape = !d.fits ? "—" : d.gpus===1 ? "1 GPU" : layoutText(d) + (d.nodes && !systemsIn(d) ? `, ${serversText(d)}` : "");
     return `<tr${a && a.g.n===g.n ? ' class="hl"' : !pickable(d) ? ' class="dim"' : ""}><td>${esc(g.n)}${L.suggested && L.suggested.g.n===g.n ? ` <span class="tag">${L.suggested.partial ? "closest" : "suggested"}</span>` : ""}</td>`
       + `<td class="n">${d.fits ? d.gpus + (systemsIn(d) ? ` (${systemsIn(d)} system${systemsIn(d)===1 ? "" : "s"})` : "") : "—"}</td><td>${shape}</td><td>${status}</td>`
       + `<td class="n">${d.fits ? boxTotal(d.memGB) : "—"}</td><td class="n">${d.t ? tpsSpan(d.t.perUser)[0] + (g.bench ? "" : "*") : "—"}</td></tr>`;
@@ -5340,7 +5449,8 @@ function buildSummary(){
   const shown = boardsInPlay(), sysOnly = shown.filter(systemOf), sized = shown.filter(b=> popOf(b) && !systemOf(b));
   const sizes = [...new Set(sized.map(popText))].map(t=> `${names(sized.filter(b=> popText(b)===t))} servers take ${t} GPUs`).join(", ");
   const notes = [
-    `Single-node estimate: every result is one server of up to ${NODE} GPUs; multi-node and NVL rack-scale systems are not covered. `
+    (S.nodes===1 ? `Single-node estimate: every result is one server of up to ${NODE} GPUs; multi-node and NVL rack-scale systems are not covered. `
+      : `Every result is up to ${S.nodes} servers of up to ${NODE} GPUs each, the fewest that do the job, each running whole copies of the model: a copy never spans servers, so the servers need only the network that brings requests in, through a load balancer. NVL rack-scale systems are not covered. `)
       + (S.srv ? `By NVIDIA's server guidance, ` : "")
       + `${sizes}, ${names(sysOnly)} come only as ${systemOf(sysOnly[0])}-GPU systems`
       + shown.filter(b=> b.max && !popOf(b)).map(b=> `, and ${b.n} servers hold up to ${b.max}`).join("")   // a board whose sizes are listed above needs no second mention
@@ -5351,8 +5461,9 @@ function buildSummary(){
       + `They are averages while new prompts keep arriving: each concurrent user sends a new request as soon as the last is answered, at random moments, and prompts are read one at a time, so the first token includes the wait for prompts ahead. `
       + `Measured at the server, tokenization included: add the network round trip. Bursts of traffic make the wait longer than this. Real results vary with the serving engine and its settings.`,
     fits && a.partial && !L.picked
-      ? `No single node serves every user${hasGoal ? " within the speed goal" : ""}, so this is the board whose node serves the most.`
-      : `The recommendation is the node that ${hasGoal ? "reaches the speed goal at the cautious end of the estimate (speed at the low end of its likely range, first token at the slow end)" : "holds every user"} with the least GPU memory in total; on any one board, that means the fewest GPUs.`,
+      ? (S.nodes===1 ? `No single node serves every user${hasGoal ? " within the speed goal" : ""}, so this is the board whose node serves the most.`
+                     : `No board's ${S.nodes} servers serve every user${hasGoal ? " within the speed goal" : ""}, so this is the board whose servers serve the most.`)
+      : `The recommendation is the ${S.nodes===1 ? "node" : "deployment"} that ${hasGoal ? "reaches the speed goal at the cautious end of the estimate (speed at the low end of its likely range, first token at the slow end)" : "holds every user"} ${S.nodes===1 ? "" : "on the fewest servers, then "}with the least GPU memory in total; on any one board, that means the fewest GPUs.`,
   ];
   if(mixed()) notes.push(`The workloads share the same copies of the model, each copy taking them in the same proportions. Memory adds up across them, with each workload's own shared system prompt stored once per GPU; every user streams at the same speed; first token is the slowest workload's, and the speed goal is checked against it. Every workload's prompts join one queue, so each first-token time is the same average wait for prompts ahead plus the time to read that workload's own prompt.`);
   [...new Set(gs.map(w=> WORKLOADS[w.workload].short).filter(Boolean))].forEach(s=> notes.push(s));
@@ -5432,7 +5543,7 @@ function buildFleetSummary(){
   }).join("");
   const extrap = boardsInPlay().filter(b=> !b.bench);
   const notes = [
-    `Each model runs as copies of its own on GPUs of its own, at most one node per model; the copies of every model are packed into servers of the board, the widest first, and spare GPUs run extra copies of the models closest to their goals. Models don't share GPUs, so each one's speed is its own.`,
+    `Each model runs as copies of its own on GPUs of its own, at most ${S.nodes===1 ? "one node's" : `${S.nodes} nodes'`} worth per model; the copies of every model are packed into servers of the board, the widest first, and spare GPUs run extra copies of the models closest to their goals. Models don't share GPUs, so each one's speed is its own.`,
     `For production, plan at least one more node (or replica) than this, so the service keeps running if one fails or is being updated.`,
     `Board memory is the size on the box, with 90% treated as usable (vLLM's default limit). Amounts are in ${S.unit==="GiB" ? "GiB (2³⁰ bytes)" : "GB (10⁹ bytes)"}, sized for every concurrent user at full prompt and reply length.`,
     `Speed and first-token times are estimates from a simple model of each board, not measurements, so a speed goal is met on the estimate only: confirm with a load test (for example vllm bench serve) before committing to hardware. They are averages while new prompts keep arriving, measured at the server.`,
@@ -5526,15 +5637,16 @@ const TIPS = {
   units:"GB is 1,000,000,000 bytes, the unit on spec sheets and download pages. GiB is 1,073,741,824 bytes, the unit nvidia-smi, PyTorch and vLLM report. Switching only relabels memory; the recommendation doesn't change. Board capacities are the size on the box, counted as GB: 80 GB is 74.5 GiB.",
   usable:"The dashed line marks how much memory the model may use: 90% of each GPU. That is vLLM's default limit (gpu_memory_utilization = 0.9); the other 10% is left for the driver and anything else on the card. A setup fits only if its memory stays to the left of the line.",
   perGPU:"What each individual board must hold. This is the number that determines fit — a model can need 300 GB total and still run fine on 4 × 80 GB.",
-  fit:"What one node of each board takes to serve everyone: up to 8 GPUs, as one copy of the model or several, and how much GPU memory that adds up to. If one node can't serve everyone, its row says how many its full node serves within your speed goal, which can be far fewer than its memory holds. Assumes ~90% of board memory is usable; drivers and the CUDA context claim the rest.",
+  fit:"What each board takes to serve everyone: up to 8 GPUs a node, as one copy of the model or several, on as few nodes as do it (up to Nodes, in Advanced settings), and how much GPU memory that adds up to. If that many nodes can't serve everyone, its row says how many they serve within your speed goal, which can be far fewer than its memory holds. Assumes ~90% of board memory is usable; drivers and the CUDA context claim the rest.",
   nvlink:"NVLink is the direct GPU-to-GPU link that splitting one copy of a model across GPUs needs to be fast. On the H200 NVL card, an NVLink bridge joins 2 or 4 cards to each other, never more: a server with 8 cards has two bridged groups of 4, so it runs two copies of the model, and one copy spans at most 4 — unless Pipeline across bridge groups is on in Advanced settings, which lets one copy span both groups as pipeline stages. In an 8-GPU HGX system (the HGX H200, HGX B200 and HGX B300) an NVSwitch joins all 8 GPUs' NVLink lanes, so every GPU reaches every other at full speed.",
   fabricAmd:"Infinity Fabric is AMD's direct GPU-to-GPU link. On the MI355X's 8-GPU board there is no switch: each GPU has one link to each of the other 7, at 76.8 GB/s each way. A copy split across all 8 uses all 7 links, 538 GB/s each way, but a copy on 2 GPUs uses only the link between them and a copy on 4 uses 3, where an NVSwitch in an HGX system gives any group of GPUs the full link speed. So splitting across 2 or 4 MI355X GPUs costs more per layer than on an HGX.",
   pcie:"PCIe-only — no NVLink. Fine for a single GPU, but tensor parallelism must all-reduce over a far slower link after every layer, so throughput suffers badly.",
-  partial:"The most one node of this board can do. The row shows its largest node (up to 8 GPUs) loaded with as many users as it serves within your speed goal, which is often far fewer than its memory holds, since every user added slows the others. Serving everyone takes more than one node, and the page sizes one node per board. Holds, rather than serves, means the count is by memory alone and every user on it is below the goal.",
+  partial:"The most this board can do on the servers the Nodes setting allows. The row shows them full (up to 8 GPUs each), loaded with as many users as it serves within your speed goal, which is often far fewer than its memory holds, since every user added slows the others. Serving everyone takes more nodes than the Nodes setting allows (one, unless it's raised in Advanced settings). Holds, rather than serves, means the count is by memory alone and every user on it is below the goal.",
   pcieSlow:"Not recommended. This board has no NVLink, and here one copy of the model has to be split across several of them, so the GPUs exchange data over PCIe after every layer. That is slower than the same number of NVLink cards, and the speed shown already reflects it. It works and can be picked, but it is never the suggestion; prefer a board that holds a copy on one GPU, or an NVLink board.",
   pcieAmd:"PCIe-only — no Infinity Fabric, AMD's direct GPU-to-GPU link. Fine for a single GPU, but tensor parallelism must all-reduce over a far slower link after every layer, so throughput suffers badly.",
   pcieSlowAmd:"Not recommended. This board has no Infinity Fabric, AMD's direct GPU-to-GPU link, and here one copy of the model has to be split across several of them, so the GPUs exchange data over PCIe after every layer. That is slower than the same number of directly linked cards, and the speed shown already reflects it. It works and can be picked, but it is never the suggestion; prefer a board that holds a copy on one GPU, or one with a direct GPU link.",
   beta:"The server sizing is in beta: its rules and figures are still being worked on and may change. Treat it as a starting point and check it with your server vendor. The GPU sizing itself, with Server on GPUs only, is not affected.",
+  nodes:"The most servers (nodes) one model may run on. When one server of a board can't serve every user within the goal, the copies of the model spread over more servers of the same build: every server but the last full, the last at the smallest size the board comes in. A copy never spans servers, so there is no tensor or pipeline parallelism between them and each copy runs as fast as on one server; the servers need only the front-end network, with a load balancer spreading requests over the copies. A second server is used only when one can't do the job, then a third, and so on, so on 1 nothing changes from a single node. For production, plan one more server than this, so the service keeps running when one fails or is being updated.",
   srvSet:"GPUs only sizes the GPUs, at any count a server of the board holds. NVIDIA guidance follows the inference server recommendations in NVIDIA's Certified Systems Configuration Guide: 2, 4 or 8 GPUs in a server with two CPU sockets (HGX systems stay whole 8-GPU systems, and the AMD boards are left out), and a Server panel under the answer sizes the CPUs, memory and storage around them, with CPU cores as HPE builds the servers of HPE Private Cloud AI. Rounding GPU counts up can change which board is suggested.",
   srv:"The rest of the server around the GPUs, from the inference server recommendations in NVIDIA's Certified Systems Configuration Guide: two CPU sockets with the GPUs split evenly between them, system memory of twice the GPU memory, and local NVMe storage. CPU cores follow the worker nodes HPE builds for HPE Private Cloud AI. Network and remote management are left to the conversation with the customer. A starting point for a vendor, not a certification: a server is NVIDIA-Certified only if it is on NVIDIA's list. An HGX system comes whole from its manufacturer, so its server is not sized here. Click another board to see its server.",
   srvGpu:"How many GPUs the server holds and how they sit: split evenly across the two CPU sockets, each in an x16 slot of the PCIe generation the card needs. With 8 GPUs NVIDIA's layout puts them behind PCIe Gen5 switches; with one or two per socket the CPUs may have enough lanes of their own. Drives and network cards belong on the same switch or root complex as the GPUs.",
@@ -5591,14 +5703,15 @@ const TIPS_PLAIN = {
   units:"GB is a billion bytes, the unit on spec sheets. GiB is slightly bigger (about 1.07 GB) and is what GPU monitoring tools show. Switching only changes the labels, not the recommendation.",
   usable:"The dashed line is how much of each GPU the model may use: 90%. Serving software leaves the other 10% free for the GPU driver. A setup fits only if its memory stays left of the line.",
   perGPU:"What each single GPU has to hold. This decides whether it fits: a model can need 300 GB in total and still run fine on 4 GPUs of 80 GB each.",
-  fit:"What one server of each board needs to serve everyone: up to 8 GPUs, as one copy of the model or several, and how much GPU memory that adds up to. If one server can't serve everyone, its row says how many its biggest server serves at your speed goal, which can be far fewer than its memory would hold.",
+  fit:"What each board needs to serve everyone: up to 8 GPUs a server, as one copy of the model or several, on as few servers as do it (up to Nodes, in Advanced settings), and how much GPU memory that adds up to. If that many servers can't serve everyone, its row says how many they serve at your speed goal, which can be far fewer than its memory would hold.",
   nvlink:"NVLink is NVIDIA's fast direct connection between GPUs, which splitting one copy of a model across GPUs needs. On H200 NVL cards a bridge joins 2 or 4 cards, never more, so 8 cards run as two groups of 4 with a copy in each. In an 8-GPU HGX system all 8 GPUs are joined by a switch, so any of them can work together at full speed.",
   fabricAmd:"Infinity Fabric is AMD's fast direct connection between GPUs. On the MI355X's 8-GPU board each GPU has its own link to each of the other 7, with no switch in between, so a copy split across 2 or 4 GPUs uses only some of the links and is slower per step than on an NVIDIA HGX.",
   pcie:"No direct connection between these GPUs, only the server's ordinary internal one. Fine for one GPU per copy, but splitting a copy across several GPUs makes them wait on that slow connection, so speed suffers badly.",
-  partial:"The most one server of this board can do. The row shows its biggest server (up to 8 GPUs) with as many users as it can serve at your speed goal, which is often far fewer than its memory would hold, since every user added slows the others down. Serving everyone takes more than one server, and the page sizes one per board. Holds, rather than serves, means the count is by memory alone and every user on it is below the goal.",
+  partial:"The most this board can do on the servers the Nodes setting allows. The row shows them full (up to 8 GPUs each), with as many users as it can serve at your speed goal, which is often far fewer than its memory would hold, since every user added slows the others down. Serving everyone takes more servers than the Nodes setting allows. Holds, rather than serves, means the count is by memory alone and every user on it is below the goal.",
   pcieSlow:"Not recommended. This board has no fast direct connection between GPUs, and here one copy of the model has to be split across several of them, so they wait on the server's slower internal connection. The speed shown already includes that. It works, but it's never the suggestion: prefer a board that fits a copy on one GPU, or one with NVLink.",
   pcieAmd:"No Infinity Fabric (AMD's fast direct connection between GPUs), only the server's ordinary internal one. Fine for one GPU per copy, but splitting a copy across several GPUs makes them wait on that slow connection, so speed suffers badly.",
   pcieSlowAmd:"Not recommended. This board has no Infinity Fabric (AMD's fast direct connection between GPUs), and here one copy of the model has to be split across several of them, so they wait on the server's slower internal connection. The speed shown already includes that. It works, but it's never the suggestion.",
+  nodes:"The most servers one model may run on. When one server can't serve all your users fast enough, the page adds more of the same server, each running its own copies of the model, and a load balancer shares the users out. Each copy works on its own, so the servers need no special link between them and every copy runs as fast as on one server. A second server is added only when one can't do the job. For production, plan one more server than this, so the service keeps running when one is down.",
   srvSet:"GPUs only sizes just the GPUs. NVIDIA guidance follows NVIDIA's recommendations for AI servers: 2, 4 or 8 GPUs in a two-processor server, with a Server panel under the answer for the processors, memory and storage around them. Rounding GPU counts up this way can change which board is suggested.",
   srv:"The rest of the server around the GPUs, following NVIDIA's recommendations for AI servers: two processors with the GPUs shared evenly between them, system memory of twice the GPU memory, and fast local storage. Processor cores follow the servers HPE builds for HPE Private Cloud AI. A starting point for a vendor, not a certification.",
   srvGpu:"How many GPUs the server holds and how they connect: shared evenly between the two processors, each in a full-speed slot. With 8 GPUs, extra connection chips sit between them and the processors.",

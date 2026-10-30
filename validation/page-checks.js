@@ -67,8 +67,8 @@
 
   /* 6. a board whose largest node can't serve everyone: its pill names the full node and that the count is within the
         goal, with a tooltip in both wordings, and its Why row says what limits it. "Serves 31 of 150" beside "8 × GPU"
-        used to read as the layout of an 8-GPU node that supports only 31 users */
-  open("v=1.11.9&m=glm53-flash&u=150&w=agent&th=4096&g=smooth&vw=gpu");
+        used to read as the layout of an 8-GPU node that supports only 31 users. Nodes at 1, as before 1.12.0 */
+  open("v=1.11.9&m=glm53-flash&u=150&w=agent&th=4096&g=smooth&nd=1&vw=gpu");
   const prow = [...document.querySelectorAll('.boards tbody tr.brow')].find(r=> r.textContent.includes("RTX PRO 6000"));
   const ppill = prow && prow.querySelector('.pill.warn'), pwhy = prow && prow.nextElementSibling;
   check("partial node: the pill says it is a ceiling", !!ppill && /^Tops out at [\d,]+ of 150 users$/.test(ppill.textContent) && ppill.dataset.tip==="partial", ppill ? ppill.textContent : "no pill on the RTX PRO 6000 row");
@@ -84,6 +84,17 @@
   const trow = [...document.querySelectorAll('.boards tbody tr.brow')].find(r=> r.textContent.includes("RTX PRO 6000")), tpill = trow && trow.querySelector('.pill.warn');
   check("partial node: technical wording keeps the detailed explanation", !!tpill && /largest node this board allows/.test(tpill.dataset.tiptext) && /the limit is speed/.test(tpill.dataset.tiptext), tpill ? tpill.dataset.tiptext : "no pill");
   document.querySelector(`#words [data-v="${wasWords}"]`).click();
+
+  /* 7. several servers: the same users, at the default Nodes, run on more RTX PRO 6000 servers, said in its row and
+        its Why; with too few allowed, the pill and Why name the setting; and the setting survives a link */
+  open("v=1.11.9&m=glm53-flash&u=150&w=agent&th=4096&g=smooth&vw=gpu");
+  const nrow = [...document.querySelectorAll('.boards tbody tr.brow')].find(r=> r.textContent.includes("RTX PRO 6000")), nwhy = nrow && nrow.nextElementSibling;
+  check("several servers: the row says how many, with no pill", !!nrow && /\d+ servers/.test(nrow.textContent) && !nrow.querySelector('.pill.warn'), nrow ? nrow.textContent.replace(/\s+/g, " ") : "no RTX PRO 6000 row");
+  check("several servers: the Why row says what one server does", !!nwhy && /One server of \d+ × RTX PRO 6000/.test(nwhy.textContent) && /load balancer/.test(nwhy.textContent), nwhy ? nwhy.textContent : "no Why row");
+  open("v=1.11.9&m=glm53-flash&u=150&w=agent&th=4096&g=smooth&nd=2&vw=gpu");
+  const crow = [...document.querySelectorAll('.boards tbody tr.brow')].find(r=> r.textContent.includes("RTX PRO 6000")), cpill = crow && crow.querySelector('.pill.warn');
+  check("several servers, too few allowed: the pill and Why name the Nodes setting", S.nodes===2 && !!cpill && /^Tops out at/.test(cpill.textContent) && /Nodes/.test(cpill.dataset.tiptext), cpill ? cpill.dataset.tiptext : "no pill");
+  check("several servers: Nodes survives a link", /(^|&)nd=2(&|$)/.test(stateToHash()) && document.querySelector('#nodes [data-v="2"]').getAttribute('aria-pressed')==="true", stateToHash());
 
   removeEventListener('error', onErr);
   check("no uncaught errors during the checks", errs.length===0, errs.join("; "));

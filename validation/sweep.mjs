@@ -69,7 +69,7 @@ console.log(`The suggestion changes in ${fmt(moves.length)}${moves.length ? ":" 
 tally(moves.map(d=> `${d.a.suggestion ?? "none"} → ${d.b.suggestion ?? "none"}`)).forEach(([m, c])=> console.log(`  ${m}: ${fmt(c)}`));
 
 const describe = r => r.fits===false ? `doesn't fit (${r.perGB} GB per GPU at TP${r.tp})`
-  : `${plural(r.gpus, "GPU")} (${r.reps} × TP${r.tp})${r.partial ? `, ${r.meets ? "serves" : "holds"} ${r.served}` : r.meets ? "" : ", below goal"}, ${r.perUser} tok/s, ${r.ttft} s`;
+  : `${plural(r.gpus, "GPU")}${r.nodes ? ` on ${r.nodes} servers` : ""} (${r.reps} × TP${r.tp})${r.partial ? `, ${r.meets ? "serves" : "holds"} ${r.served}` : r.meets ? "" : ", below goal"}, ${r.perUser} tok/s, ${r.ttft} s`;
 const SHOW = 15;   // changed suggestions first
 console.log(`\n${diffs.length > SHOW ? `The first ${SHOW}` : "All of them"}:`);
 [...moves, ...diffs.filter(d=> !d.moved)].slice(0, SHOW).forEach(d=>{

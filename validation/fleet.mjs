@@ -4,8 +4,10 @@
 // Exits 1 if any check fails.
 //
 // 1. One model: on every board in every scenario of scenarios.mjs, fleetFor gives deploymentFor's layout
-//    (GPUs, split, copies, fit, goal, partial, memory, speed, first token) on one server of that many
-//    GPUs, suggestFleet picks suggestDeployment's board, its server is serverFor's, and S is untouched.
+//    (GPUs, split, copies, fit, goal, partial, memory, speed, first token) on the same servers (one of that
+//    many GPUs, or the several deploymentFor spreads it over), suggestFleet picks suggestDeployment's board,
+//    its first server is serverFor's, and S is untouched. A deployment on several servers takes no more than
+//    Nodes allows, and one fewer would serve (or, below the goal, hold) fewer than everyone at every split.
 // 2. Packing: random sets of copies on every board, under both Server settings. Every copy sits whole on
 //    one server at a multiple of its width (so within one bridged group on H200 NVL), every server is a
 //    size the board is bought in and holds what is on it, and no packing takes more servers than the
@@ -31,7 +33,7 @@ const pick = xs => xs[Math.floor(rnd()*xs.length)];
 const t0 = Date.now();
 
 /* 1. one model */
-let one = 0, i = 0;
+let one = 0, i = 0, spread = 0;
 for(const sc of scenarios(P)){
   if(quick && i++ % 7) continue;
   setUp(P, sc);
@@ -40,16 +42,24 @@ for(const sc of scenarios(P)){
   check(json(P.specOf())===before, `${k}: S changed`);
   for(const f of fleets){
     const d = deps.get(f.g.n), m = f.models[0];
-    const want = record(d), got = record(m.d); delete want.need; delete got.need;
+    const want = record(d), got = record(m.d); delete want.need; delete got.need; delete want.nodes; delete got.nodes;   // a fleet counts its servers itself
     check(json(got)===json(want), `${k} · ${f.g.n}: ${json(got)} ≠ ${json(want)}`);
-    if(d.fits) check(f.servers.length===1 && f.gpus===d.gpus && f.memGB===d.memGB, `${k} · ${f.g.n}: ${f.servers.length} servers, ${f.gpus} GPUs ≠ ${d.gpus}`);
+    const sizes = json(d.sizes || [d.gpus]);
+    if(d.fits) check(json(f.servers.map(s=> s.n))===sizes && f.gpus===d.gpus && f.memGB===d.memGB, `${k} · ${f.g.n}: servers of ${json(f.servers.map(s=> s.n))}, ${f.gpus} GPUs ≠ ${sizes}, ${d.gpus}`);
+    if(d.fits && d.nodes){
+      const g = f.g, users = S.extra.reduce((n, w)=> n + w.users, S.users);
+      const tps = [1, 2, 4, 8].filter(t=> t <= P.splitMax(g) && (S.tpo==="auto" || t===S.tpo) && P.splitsHeads(P.activeModel(), t));
+      const fewer = d.partial ? undefined : tps.find(t=> P.copyCapacity(g, t, users, !d.meets)*Math.floor(P.nodeMax(g)/t)*(d.nodes - 1) >= users);
+      check(d.nodes <= S.nodes && (!d.partial || d.nodes===S.nodes) && fewer===undefined, `${k} · ${f.g.n}: ${d.nodes} servers${fewer ? `, but ${d.nodes - 1} at TP${fewer} would do` : ` (Nodes ${S.nodes})`}`);
+      spread++;
+    }
   }
   const s = P.suggestDeployment(deps), sf = P.suggestFleet(fleets);
   check((s && s.g.n)===(sf && sf.g.n), `${k}: suggestion ${sf && sf.g.n} ≠ ${s && s.g.n}`);
   if(sc.srv && s) check(json(server(P.fleetServers(sf)[0]))===json(server(P.serverFor(s))), `${k}: server differs`);
   one++;
 }
-console.log(`1. One model: ${one.toLocaleString("en-US")} scenarios on every board.`);
+console.log(`1. One model: ${one.toLocaleString("en-US")} scenarios on every board, ${spread.toLocaleString("en-US")} deployments on several servers.`);
 
 /* 2. packing */
 function fewestServers(sizes, cap){        // brute force: the fewest bins of cap holding sizes
