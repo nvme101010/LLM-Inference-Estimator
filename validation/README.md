@@ -21,6 +21,8 @@ Node 18 or later, no dependencies. `compare.mjs --index <file>` checks another c
 
 `servers.mjs` runs the Servers view's own search (`configFor` and `serverAnswer`) on the same scenarios, with every server in scope: for each, which server is recommended, and for every configuration (a server with one of its boards) whether it holds the model, meets the goal, how many users it serves, and its best layout, speed and first token. It reports every scenario where any of that differs from a release (`--base`, as above) and exits 1 if any does. The GPU view's sweep never runs this search, so a change to it shows only here. Invariants are also checked on this page, whatever the base says: a server listed as not holding the model holds no layout for even one user; a board the GPU view holds (in its default HPE server) is held by that server's configuration here, so the two views agree on what fits; and an answer on several servers is taken only when no one server of the configuration meets the goal for everyone, with every server but the last full. Until 1.8.0 was fixed, a server that held the model but not every user's cache was listed as not holding it while the GPU view said it served some of them; `servers.mjs --base v1.8.0` shows that change, and the invariants fail on the 1.8.0 page itself (`--index`).
 
+Images and video streams (vision-language models) are outside all of these: no benchmark here sends images or video, and the sweeps size text-only requests, which a model that takes images serves exactly as before. The token count an image becomes follows each model's own processor; the vision encoder's time is modeled.
+
 ## Sources
 
 | Source | Model | Boards | Engine | Points |
