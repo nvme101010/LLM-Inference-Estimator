@@ -67,7 +67,7 @@
 
   /* 6. a board whose largest node can't serve everyone: its pill names the full node and that the count is within the
         goal, with a tooltip in both wordings, and its Why row says what limits it. "Serves 31 of 150" beside "8 × GPU"
-        used to read as the layout of an 8-GPU node that supports only 31 users. Nodes at 1, as before 1.12.0 */
+        used to read as the layout of an 8-GPU node that supports only 31 users. Nodes at 1, as before 1.13.0 */
   open("v=1.11.9&m=glm53-flash&u=150&w=agent&th=4096&g=smooth&nd=1&vw=gpu");
   const prow = [...document.querySelectorAll('.boards tbody tr.brow')].find(r=> r.textContent.includes("RTX PRO 6000"));
   const ppill = prow && prow.querySelector('.pill.warn'), pwhy = prow && prow.nextElementSibling;
