@@ -61,7 +61,7 @@
   check("wording: tx=on applies, and the next link without it goes back to the viewer's choice", tech==="tech" && S.words===loadWords(), `${tech} then ${S.words}`);
 
   /* 5. a link round trip: what the page writes, it reads back the same */
-  open("v=1.11.8&m=q3-8b&u=40&w=custom&p=8192&r=777&cb=512&x=rag_8.custom_4_3000_512_512_512&th=2048&tv=hidden&wq=FP8&g=fast&kv=FP8&tp=2&pp=on&ck=8192&ov=12&pc=off&sv=nv&mm=least&vw=gpu&sh=512&fr=512&b=L40S&m2=l33-70b&u2=16&w2=chat&e=2");
+  open("v=1.11.8&m=q3-8b&u=40&w=custom&p=8192&r=777&cb=512&x=rag_8.custom_4_3000_512_512_512&th=2048&tv=hidden&wq=FP8&g=fast&kv=FP8&tp=2&pp=on&ck=8192&ov=12&pc=off&sv=nv&mm=least&vw=gpu&sh=512&fr=512&b=L4&m2=l33-70b&u2=16&w2=chat&e=2");
   const h1 = stateToHash(); open(h1); const h2 = stateToHash();
   check("a complex link survives a round trip", h1===h2 && broken()===0, h1===h2 ? "" : `${h1}\n${h2}`);
 

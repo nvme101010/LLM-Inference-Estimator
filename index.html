@@ -64,6 +64,8 @@
   .theme-btn{border:1px solid var(--line-2); background:var(--panel); color:var(--ink-2); border-radius:9px; padding:8px 13px; font:inherit; font-size:13px; cursor:pointer; display:flex; align-items:center; gap:7px}
   .theme-btn:hover{border-color:var(--accent)}
   .top-actions{display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+  .otherpage{font-size:12.5px; color:var(--accent); text-decoration:none; border:1px solid var(--line-2); background:var(--panel); border-radius:9px; padding:8px 11px; white-space:nowrap}
+  .otherpage:hover, .otherpage:focus-visible{text-decoration:underline}
   .unit-toggle{display:flex; align-items:center; gap:3px; border:1px solid var(--line-2); background:var(--panel); border-radius:9px; padding:3px 3px 3px 11px}
   .unit-toggle .unit-lbl{display:inline-flex; align-items:center; font-size:12.5px; color:var(--ink-2); margin-right:5px}
   .unit-toggle button{border:none; background:none; color:var(--ink-2); font-family:"IBM Plex Mono",monospace; font-size:12px; font-weight:500; padding:5px 10px; border-radius:6px; cursor:pointer}
@@ -591,11 +593,12 @@
     <div class="brand">
       <svg class="logo" viewBox="27 539 3787 1082" role="img" aria-label="HPE"><path fill="currentColor" d="M27 539h216v427h710V539h216v1082H953v-439H243v439H27z"/><path fill="currentColor" fill-rule="evenodd" d="M1422 539h717.5a408.5 408.5 0 0 1 0 817H1638v265h-216zM1638 755v385h501.5a192.5 192.5 0 0 0 0-385z"/><path fill="currentColor" d="M2756 539h1058v216H2972v90h-216z"/><path fill="#03A883" fill-rule="evenodd" d="M2756 948h1058v673H2756zM2972 1164v241h842v-241z"/></svg>
       <div>
-        <h1>LLM Inference Estimator</h1>
-        <div class="sub">The HPE server and GPUs your models and users need. Each model runs within one server.</div>
+        <h1 id="pageTitle">LLM Inference Estimator</h1>
+        <div class="sub" id="pageSub">The HPE server and GPUs your models and users need. Each model runs within one server.</div>
       </div>
     </div>
     <div class="top-actions">
+      <a class="otherpage" id="otherPage" href="vision.html"></a>
       <div class="unit-toggle" id="memUnit" role="group" aria-label="Memory units">
         <span class="unit-lbl">Memory in <span class="i" data-tip="units" tabindex="0">i</span></span>
         <button type="button" data-unit="GB" aria-pressed="true">GB</button>
@@ -1035,11 +1038,7 @@
      "max": 8,
      "link": "pcie"
     },
-    {
-     "board": "L40S",
-     "max": 8,
-     "link": "pcie"
-    },
+
     {
      "board": "RTX PRO 6000 Blackwell",
      "max": 8,
@@ -1093,11 +1092,7 @@
      "max": 8,
      "link": "pcie"
     },
-    {
-     "board": "L40S",
-     "max": 3,
-     "link": "pcie"
-    },
+
     {
      "board": "RTX PRO 4500 Blackwell",
      "max": 5,
@@ -1163,11 +1158,7 @@
       "8 cards need the 8 single-wide GPU kit; the 4 double-wide kit takes 4."
      ]
     },
-    {
-     "board": "L40S",
-     "max": 4,
-     "link": "pcie"
-    },
+
     {
      "board": "RTX PRO 4500 Blackwell",
      "max": 4,
@@ -1236,11 +1227,7 @@
       "6 in the rear of the SFF, EDSFF or LFF chassis; 4 in the front of the GPU chassis."
      ]
     },
-    {
-     "board": "L40S",
-     "max": 4,
-     "link": "pcie"
-    },
+
     {
      "board": "RTX PRO 4500 Blackwell",
      "max": 4,
@@ -1279,14 +1266,6 @@
      "board": "L4",
      "max": 4,
      "link": "pcie"
-    },
-    {
-     "board": "L40S",
-     "max": 4,
-     "link": "pcie",
-     "constraints": [
-      "GPU chassis only; needs the Front GPU L40S power cable kit."
-     ]
     }
    ],
    "quickspecs": {
@@ -1317,14 +1296,7 @@
      "max": 4,
      "link": "pcie"
     },
-    {
-     "board": "L40S",
-     "max": 2,
-     "link": "pcie",
-     "constraints": [
-      "Slots 2 and 6 only."
-     ]
-    },
+
     {
      "board": "RTX PRO 4500 Blackwell",
      "max": 4,
@@ -1343,8 +1315,7 @@
    "maxCores": 86,
    "coreNote": "Xeon 6787P",
    "cpu1": {
-    "*": 2,
-    "L40S": 1
+    "*": 2
    },
    "cpu1Why": "Slots 5 to 10 need CPU 2."
   },
@@ -1394,11 +1365,6 @@
     {
      "board": "L4",
      "max": 4,
-     "link": "pcie"
-    },
-    {
-     "board": "L40S",
-     "max": 2,
      "link": "pcie"
     }
    ],
@@ -1528,11 +1494,7 @@
      "max": 3,
      "link": "pcie"
     },
-    {
-     "board": "L40S",
-     "max": 1,
-     "link": "pcie"
-    },
+
     {
      "board": "RTX PRO 4500 Blackwell",
      "max": 1,
@@ -2019,7 +1981,6 @@ const THINK_LABEL = {always:"always thinks before answering", default:"thinks be
 const GPUS = [
   {n:"L4",         cap:24, mem:"GDDR6",  bw:300,  flops:121,  fp8:true,  fp4:false, link:false, lbw:32,  lname:"PCIe Gen4", slot:4},
   {n:"RTX PRO 4500 Blackwell", cap:32, mem:"GDDR7", bw:800, flops:203, fp8:true, fp4:true, link:false, lbw:64, lname:"PCIe Gen5", max:5, slot:5},
-  {n:"L40S",       cap:48, mem:"GDDR6",  bw:864,  flops:362,  fp8:true,  fp4:false, link:false, lbw:32,  lname:"PCIe Gen4", slot:4, bench:true},
   {n:"RTX PRO 6000 Blackwell", cap:96, mem:"GDDR7", bw:1597, flops:500, fp8:true, fp4:true, link:false, lbw:64, lname:"PCIe Gen5", slot:5},
   {n:"H200 NVL",   cap:141, mem:"HBM3e",  bw:4800, flops:836,  fp8:true,  fp4:false, link:true,  lbw:450, lname:"NVLink 4 bridge", pop:[1,2,4,8], split:4, linkLbl:"NVLink bridge · up to 4", slot:5},
   {n:"HGX H200",   cap:141, mem:"HBM3e",  bw:4800, flops:989,  fp8:true,  fp4:false, link:true,  lbw:450, lname:"NVLink 4 via NVSwitch", pop:[8], bench:true},
@@ -2269,7 +2230,7 @@ function imageTokens(m, w = 1920, h = 1080){
    request (as many of those asked for as leave 512 tokens of the context for text), and the prompt
    tokens they come to */
 const imgEach = () => { const r = imgRes(); return imageTokens(activeModel(), r.w, r.h); };
-const imgsOf  = w => { const each = imgEach(); if(!each || !(w.img > 0)) return 0;
+const imgsOf  = w => { const each = imgEach(); if(S.sizer!=="vis" || !each || !(w.img > 0)) return 0;
   return Math.max(0, Math.min(w.img, Math.floor((activeModel().ctx - 512 - S.thinking - w.reply)/each))); };
 const imgTok  = w => imgsOf(w) * imgEach();
 /* ---------------- video streams ----------------
@@ -2292,7 +2253,7 @@ const VID_RES = [
 ];
 const VID_DEF = "480p", VID_FPS = [0.5, 1, 2, 4, 8];
 const vidRes = () => resOf(VID_RES, S.vidRes, VID_DEF);
-const vidOn = w => w.vwin > 0 && !!activeModel().vis?.video;
+const vidOn = w => S.sizer==="vis" && w.vwin > 0 && !!activeModel().vis?.video;
 /* ---------------- decoding the camera feeds ----------------
    Before a frame reaches the model its feed is decoded, and with H.264 or HEVC that means every frame the
    camera sends, not only the ones sampled: streams × CAM_FPS at the camera's resolution (CAM). Each
@@ -2313,7 +2274,7 @@ const CAM = [
 ];
 const CAM_DEF = "1080p", CAM_FPS = 30;
 const NVDEC_FPS = {turing:771, ampere:748, ada:903, blackwell:1872};
-const NVDEC = {"L4":[4,"ada"], "L40S":[3,"ada"], "H200 NVL":[7,"turing"], "HGX H200":[7,"turing"], "HGX B200":[7,"blackwell"]};
+const NVDEC = {"L4":[4,"ada"], "H200 NVL":[7,"turing"], "HGX H200":[7,"turing"], "HGX B200":[7,"blackwell"]};
 const DEC = {fill:0.7, cpuFps:240, round:8, maxCores:256};
 const camRes = () => resOf(CAM, S.cam, CAM_DEF);
 /* what a deployment serving `share` of the users must decode: {n: feeds, need: 1080p frames a second, cam} */
@@ -2429,6 +2390,9 @@ const say = (plain, tech) => S.words==="plain" ? plain : tech;
    model with a shorter context trims them and switching back restores them.
    think = the Thinking switch · thinkTok = thinking tokens asked for · thinking = tokens in use (0 when off).
    A user's context is prompt + thinking + reply. */
+/* Which sizer this page is. index.html is the text sizer; vision.html is this same file with "vis" here and
+   its own <title>, written by validation/vision-page.mjs (run it after every change to index.html). */
+const PAGE_SIZER = "llm";
 const S = { wq:2, wqLbl:"NATIVE", kq:2, tp:1, pp:1, tpo:"auto", pipe:0, chunk:512, ovpct:7, users:16, board:"auto",
             goal:"smooth",
             srv:0,             // Server: 0 = GPUs only, 1 = NVIDIA's guidance for the whole server (see serverFor)
@@ -2453,6 +2417,7 @@ const S = { wq:2, wqLbl:"NATIVE", kq:2, tp:1, pp:1, tpo:"auto", pipe:0, chunk:51
             chunkBase:512,     // the Optimize-for choice the last preset made, so Advanced can flag your own change
             extra:[],          // workloads added to the first: {workload, users, prompt, reply, wantPrompt, wantReply, shared, fresh}
             custom:{c_params:7, c_layers:32, c_hidden:4096, c_kv:8, c_hd:128, c_ctx:32},   // the custom model's fields as typed (customNum clamps them)
+            sizer:PAGE_SIZER,  // which sizer this page is: "llm" (text) or "vis" (images and video), see SIZERS
             models:[], edit:0, // each model's settings (specs, see below) and which one the controls show
             unit:loadUnit(), tunit:loadTunit(), words:loadWords() };
 let M = findModel("l31-8b");
@@ -4754,6 +4719,46 @@ const modelDot  = i => `<i class="mt-dot" style="background:${MODEL_COLORS[i]}" 
 const GOAL_SHORT = {any:"any speed", read:"readable", smooth:"smooth chat", fast:"fast"};
 const goalShort = () => !allStreams() ? GOAL_SHORT[S.goal] : S.goal==="any" ? "no goal" : `answer starts within ${goalNow().ttft} s`;
 
+/* ---------------- two sizers, two pages ----------------
+   Text (llm, index.html) and Images & video (vis, vision.html) are sized by the same engine but asked about
+   differently, so each is its own page: its own title, models, workloads and controls (PAGE_SIZER says which
+   this one is). Images and video count only on the vision page. A link made there says sz=vis; a link opened
+   on the wrong page (one for the other sizer, or one whose workloads carry images or video) moves to the
+   right page with the same settings. */
+const SIZERS = {
+  llm: {title:"LLM Inference Estimator", sub:"The HPE server and GPUs your models and users need. Each model runs within one server.",
+        ask:"What do you want to run?", presets:["chat", "rag", "agent", "summary", "custom"],
+        page:"index.html", other:"Sizing images or video? Vision estimator →"},
+  vis: {title:"Vision Inference Estimator", sub:"The HPE server and GPUs for models that read images and watch video streams.",
+        ask:"What should the model look at?", presets:["vision", "stream", "custom"], model:"nemo35-super-vl", workload:"stream",
+        page:"vision.html", other:"Sizing text only? LLM estimator →"},
+};
+const OTHER_SIZER = PAGE_SIZER==="vis" ? "llm" : "vis";
+const pageUrl = k => { try { return new URL(SIZERS[k].page, location.href.split("#")[0]).href; } catch(e) { return SIZERS[k].page; } };
+const visSpec = spec => ["vision", "stream"].includes(spec.workload) || spec.img > 0 || spec.vwin > 0
+  || (spec.extra || []).some(w=> ["vision", "stream"].includes(w.workload) || w.img > 0 || w.vwin > 0);
+/* what a model starts as in sizer k: the page's defaults, or the vision sizer's own model and workload */
+function freshSpec(k = S.sizer){
+  const z = SIZERS[k];
+  if(!z.model) return structuredClone(DEFAULT_SPEC);
+  return withSpec(DEFAULT_SPEC, ()=>{
+    M = findModel(z.model);
+    S.think = z.workload==="stream" ? thinksOf(M)==="always" : thinkDefault();
+    presetWorkload(z.workload);
+    return specOf();
+  });
+}
+/* the title, the models and the workloads of this page's sizer */
+function showSizer(){
+  const z = SIZERS[S.sizer], vis = S.sizer==="vis", a = $('otherPage');
+  a.textContent = z.other; a.href = pageUrl(OTHER_SIZER);
+  $('pageTitle').textContent = z.title; $('pageSub').textContent = z.sub; $('askTitle').textContent = z.ask;
+  document.title = "HPE " + z.title;
+  for(const o of modelSel.options){ const m = findModel(o.value); o.hidden = o.disabled = vis && !(m && m.vis); }
+  for(const g of modelSel.querySelectorAll('optgroup')) g.hidden = [...g.children].every(o=> o.hidden);
+  for(const o of workloadSel.options) o.hidden = o.disabled = !z.presets.includes(o.value);
+}
+
 function renderTabs(){
   const n = S.models.length, tabs = $('mtabs');
   tabs.hidden = n < 2;
@@ -4772,7 +4777,7 @@ function removeModel(i){
 }
 $('modelAdd').addEventListener('click', ()=>{
   if(S.models.length >= MODEL_MAX) return;
-  saveSpec(); S.models.push(structuredClone(DEFAULT_SPEC)); S.cfg = null;   // likewise
+  saveSpec(); S.models.push(freshSpec()); S.cfg = null;   // likewise
   selectModel(S.models.length - 1);
   modelSel.focus();
 });
@@ -5127,9 +5132,9 @@ function showPrompt(){                   // everything that shows the lengths
 const imgAnySize = m => m.vis?.rule.t==="fixed";
 function syncImg(){
   const m = activeModel();
-  $('imgRow').hidden = !m.vis;
+  $('imgRow').hidden = !m.vis || S.sizer!=="vis";
   if(document.activeElement!==imgNum) imgNum.value = S.img||0;   // don't fight someone typing
-  $('imgResRow').hidden = !m.vis || !(S.img > 0);            // only once there is an image to describe
+  $('imgResRow').hidden = !m.vis || !(S.img > 0) || S.sizer!=="vis";            // only once there is an image to describe
   imgResSel.value = imgRes().id;
   imgResSel.disabled = imgAnySize(m);
   imgResSel.title = imgAnySize(m) ? `${m.n} resizes every image to the same number of tokens` : "";
@@ -5170,7 +5175,7 @@ let vidCustom = false;                   // Custom picked: the frame rate and si
 const detailOf = () => { const v = activeModel().vis?.video;
   return Object.keys(VID_DETAIL).find(k=> VID_DETAIL[k].fps===S.vfps && (v?.per || VID_DETAIL[k].res===vidRes().id)) || "custom"; };
 function syncVid(){
-  const m = activeModel(), v = m.vis?.video, on = S.vwin > 0;
+  const m = activeModel(), v = m.vis?.video, on = S.vwin > 0 && S.sizer==="vis";
   document.querySelector('label[for=usersNum]').textContent = on && v ? "Concurrent streams" : "Concurrent users";
   $('vidWrap').hidden = !on;
   if(!on) return;
@@ -5383,7 +5388,8 @@ CUSTOM_FIELDS.forEach(id=>{
    One row per added workload: which preset, how many users, and its lengths. Typing a length makes
    the row Custom, as moving the prompt slider does for the first workload. */
 const mixRows = $('mixRows');
-const WL_OPTIONS = workloadSel.innerHTML.replace(/ selected(="")?/, "");
+const WL_ALL = [...workloadSel.options].map(o=> [o.value, o.textContent]);
+const wlOptions = () => WL_ALL.filter(([k])=> SIZERS[S.sizer].presets.includes(k)).map(([k, n])=> `<option value="${k}">${esc(n)}</option>`).join("");
 const MIX_WANT = {prompt:"wantPrompt", reply:"wantReply"};
 /* a preset gives a workload its lengths and the shape of its prompt; Custom keeps what it had */
 function presetInto(w, key){
@@ -5397,7 +5403,7 @@ function renderMix(){                    // rebuild the rows: after adding or re
   $('mixAdd').hidden = S.extra.length >= MIX_MAX;
   const vis = !!activeModel().vis;       // an Images field on a model that takes them
   mixRows.innerHTML = S.extra.map((w, i)=> `<div class="mix-row${vis ? " img" : ""}" data-i="${i}">
-      <div><label class="fld" for="mxw${i}">Workload</label><select id="mxw${i}" data-f="workload">${WL_OPTIONS}</select></div>
+      <div><label class="fld" for="mxw${i}">Workload</label><select id="mxw${i}" data-f="workload">${wlOptions()}</select></div>
       <div><label class="fld" for="mxu${i}">Concurrent users</label><input type="number" id="mxu${i}" data-f="users" min="1" max="${USERS_MAX}" step="1" inputmode="numeric"></div>
       <div><label class="fld" for="mxp${i}">Prompt length (tok)</label><input type="number" id="mxp${i}" data-f="prompt" min="1" max="1048576" step="1" inputmode="numeric"></div>
       <div><label class="fld" for="mxr${i}">Reply length (tok)</label><input type="number" id="mxr${i}" data-f="reply" min="1" max="1048576" step="1" inputmode="numeric"></div>
@@ -5569,11 +5575,12 @@ let DL = null;   // claude.ai's downloads capability, when this page runs there
 /* The address holds only what differs from the defaults: the version first, then the page's settings and
    each model's. Model 1's keys are as they have always been; model k's are the same keys with k appended
    (m2, u2…). KEY_ORDER keeps a one-model link exactly as earlier versions wrote it. */
-const KEY_ORDER = ["v","m","c","u","w","p","r","cb","x","th","tv","wq","g","kv","tp","pp","ck","ov","pc","sv","nd","mm","vw","hs","cf","sh","fr","im","ip","vr","vn","vs","vp","vc","b","tf","tx","e"];   // tx: technical wording · e: the model the controls show, when not the first
+const KEY_ORDER = ["v","m","c","u","w","p","r","cb","x","th","tv","wq","g","kv","tp","pp","ck","ov","pc","sv","nd","mm","vw","hs","cf","sh","fr","im","ip","vr","vn","vs","vp","vc","sz","b","tf","tx","e"];   // tx: technical wording · e: the model the controls show, when not the first
 function stateToHash(){
   saveSpec();
   const out = [["v", VERSION]];               // the estimator the link was made with, first so it reads at a glance
   S.models.forEach((spec, i)=> out.push(...specToParams(spec).map(([k, v])=> [k + (i ? i + 1 : ""), v])));
+  if(S.sizer!=="llm") out.push(["sz", S.sizer]);
   if(S.ovpct!==7) out.push(["ov", S.ovpct]);
   if(!S.cache) out.push(["pc", "off"]);
   if(S.srv) out.push(["sv", "nv"]);
@@ -5701,6 +5708,7 @@ function parseSpec(get, base){
 }
 /* every control from S: after opening a link */
 function showSpec(){
+  showSizer();
   modelSel.value = M.id; $('customWrap').hidden = !M.custom;
   CUSTOM_FIELDS.forEach(id=> $(id).value = S.custom[id]);
   updateCfgNote(); showWq(); syncThink();
@@ -5728,6 +5736,10 @@ function applyHash(){
     saveSpec();
     const specs = [parseSpec(k=> q.get(k), S.models[0])];
     for(let k = 2; k <= MODEL_MAX; k++) if(findModel(q.get("m" + k))) specs.push(parseSpec(key=> q.get(key + k), S.models[specs.length] || DEFAULT_SPEC));
+    /* a link for the other sizer: the same settings, on its page */
+    if((q.get("sz")==="vis" || (q.get("sz")===null && specs.some(visSpec)) ? "vis" : "llm")!==PAGE_SIZER){
+      location.replace(pageUrl(OTHER_SIZER) + location.hash); return false;
+    }
     S.models = specs;
     S.edit = Math.min(specs.length, Math.max(1, Math.round(+q.get("e")) || 1)) - 1;
     useSpec(S.models[S.edit]);
@@ -6061,7 +6073,7 @@ if(!TOP && window.claude && typeof window.claude.use==="function")
 
 /* ---------------- tooltips ---------------- */
 const TIPS = {
-  decode:"A camera's feed is decoded before any frame is sampled from it, and with H.264 or HEVC that means every frame the camera sends: streams × 30 frames a second at the camera's resolution. The tile says where it runs, and the server is sized for it. On the GPUs: their hardware decoders (NVDEC), where NVIDIA lists them for the board, at NVIDIA's indicative rate per decoder (771 frames a second of 1080p on H200, 903 on L4 and L40S, 1,872 on B200), planned to 70% of it. On the CPUs: software decode at an assumed 240 frames a second of 1080p per core, and those cores are added to the server's CPUs, in steps of 8. Ingest server: the cores would take a server past 256 in all, or it is a whole 8-GPU system whose CPUs aren't sized here, so decode goes on a separate server of about the cores shown. Decoding on the GPUs needs the serving stack to use NVDEC (NVIDIA Dynamo does; plain vLLM decodes on the CPU), and decoded frames take some GPU memory that isn't counted.",
+  decode:"A camera's feed is decoded before any frame is sampled from it, and with H.264 or HEVC that means every frame the camera sends: streams × 30 frames a second at the camera's resolution. The tile says where it runs, and the server is sized for it. On the GPUs: their hardware decoders (NVDEC), where NVIDIA lists them for the board, at NVIDIA's indicative rate per decoder (771 frames a second of 1080p on H200, 903 on L4, 1,872 on B200), planned to 70% of it. On the CPUs: software decode at an assumed 240 frames a second of 1080p per core, and those cores are added to the server's CPUs, in steps of 8. Ingest server: the cores would take a server past 256 in all, or it is a whole 8-GPU system whose CPUs aren't sized here, so decode goes on a separate server of about the cores shown. Decoding on the GPUs needs the serving stack to use NVDEC (NVIDIA Dynamo does; plain vLLM decodes on the CPU), and decoded frames take some GPU memory that isn't counted.",
   keepsUp:"Each video stream sends a window on its own clock. It keeps up when a window is answered (first token, then the reply at the speed per user) before the next one arrives. Judged at the cautious end of both estimates, as the speed goal is: first token at its slow end, speed at its low end. Yes = it does even then; Barely = it does on the estimate but not at the cautious end; No = windows arrive faster than they are answered, so the stream falls behind and skips to the newest window.",
   video:"A live feed is cut into windows: every so many seconds each stream sends the last window of video, sampled at the frame rate, with a question. The model turns the frames into prompt tokens, which are read in full for every window, since a sliding window breaks the prompt cache. A stream sends its next window on its own clock, so requests arrive at streams ÷ seconds between windows, and with a speed goal set each window must be answered before the next arrives, at the cautious end of the estimate. Memory and the decode batch are sized as if every stream had a window in flight at once. Frames are counted at the video resolution picked; decoding the video is not sized, and the encoder's time is modeled, not fitted to a benchmark.",
   img:"Images sent with each request, on a model that takes them. The vision encoder turns each image into prompt tokens (the count follows the model's own processor and the image size), so they fill context and KV cache like text and are read before the first reply, after the encoder's own pass. They count as new on every request. Pick what the image is (a screenshot, a scanned page, a photo) and it is counted at that resolution; audio and CPU-side decoding and resizing are not sized. The encoder's time is modeled, not fitted to a benchmark.",
@@ -6271,6 +6283,7 @@ $('pcache').addEventListener('click', e=>{
 });
 updateCfgNote(); syncWq(); resetThink(); updateGoalHint(); applyWorkload(S.workload); syncUsers(); syncOv(); renderMix();
 DEFAULT_SPEC = specOf();   // what a model added with the button starts as
+if(PAGE_SIZER!=="llm"){ useSpec(freshSpec()); showSpec(); } else showSizer();   // the vision page starts on its own model and workload
 applyHash();   // a shared link's settings, if the address has any
 render();
 </script>

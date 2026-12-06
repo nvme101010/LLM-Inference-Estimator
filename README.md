@@ -9,9 +9,9 @@ A single-page tool for estimating what LLM inference needs. Pick a model, the nu
 - **Capacity:** how many GPUs and servers of each board it takes, and how many users they can handle: what fits in memory, and what also reaches the speed goal on the estimate.
 - **Server (optional, beta):** the CPUs, system memory and local storage around those GPUs, following NVIDIA's recommendations for certified inference servers.
 
-- **Images and video:** on models that take them, the images sent with each request, or live video streams read a window at a time, sized as the prompt tokens the model's own processor turns them into, plus the vision encoder's pass.
+- **Images and video:** on their own page, `vision.html` (the Vision Inference Estimator), on models that take them, the images sent with each request, or live video streams read a window at a time, sized as the prompt tokens the model's own processor turns them into, plus the vision encoder's pass.
 
-It covers 40+ popular open models (Qwen, Gemma, Llama, DeepSeek, gpt-oss, GLM, Kimi, Mistral and others) on NVIDIA L4, L40S, H200 NVL, HGX H200, HGX B200, HGX B300, RTX PRO 4500/6000 Blackwell, and AMD MI350P and MI355X.
+It covers 40+ popular open models (Qwen, Gemma, Llama, DeepSeek, gpt-oss, GLM, Kimi, Mistral and others) on NVIDIA L4, H200 NVL, HGX H200, HGX B200, HGX B300, RTX PRO 4500/6000 Blackwell, and AMD MI350P and MI355X.
 
 ## Nodes
 
@@ -44,18 +44,18 @@ In the GPU view each board is sized as in one HPE server that takes it, at that 
 
 | HPE server (US QuickSpecs version) | Boards (most cards per server) | Notes |
 |---|---|---|
-| ProLiant Compute DL380a Gen12 · 4U · 2 × Xeon 6 (v20) | L4, L40S, RTX PRO 6000 (8), H200 NVL | H200 NVL in two 4-way NVLink groups (S4A91C, supported only here, and not in the 10-card layout). Holds up to 10 double-wide / 16 single-wide; a node is sized at 8 |
-| ProLiant Compute DL380 Gen12 · 2U · 2 × Xeon 6 (v20) | L4 (8), L40S (3), RTX PRO 4500 (5), RTX PRO 6000 (3), H200 NVL (2) | H200 NVL and RTX PRO 6000 power-capped at 450 W, 27 °C; NVLink bridges not supported, so a split copy runs over PCIe |
-| ProLiant DL385 Gen11 · 2U · 2 × EPYC 9004/9005 (v49) | L4 (8), L40S (4), RTX PRO 4500 (4), RTX PRO 6000 (4), H200 NVL (4), MI350P (4) | H200 NVL with the 2-way S4A90C bridge only: a copy spans 2, or 4 as TP 2 × 2 stages. MI350P needs 450 W power capping; HPE targets shipping from December 2026 |
-| ProLiant Compute DL345 Gen12 · 2U · 1 × EPYC 9005 (v13) | L4 (6), L40S (4), RTX PRO 4500 (4), RTX PRO 6000 (2) | L4: 6 in the rear of the standard chassis, 4 in the front of the GPU chassis |
-| ProLiant Compute DL340 Gen12 · 2U · 1 × Xeon 6 (v16) | L4 (4), L40S (4) | front GPU chassis; the 4x kit needs a Rich I/O 6xx1P |
-| ProLiant Compute ML350 Gen12 · 4U tower · 2 × Xeon 6 (v18) | L4 (4), L40S (2), RTX PRO 4500 (4) | external GPU fan kit for 30 °C |
+| ProLiant Compute DL380a Gen12 · 4U · 2 × Xeon 6 (v20) | L4, RTX PRO 6000 (8), H200 NVL | H200 NVL in two 4-way NVLink groups (S4A91C, supported only here, and not in the 10-card layout). Holds up to 10 double-wide / 16 single-wide; a node is sized at 8 |
+| ProLiant Compute DL380 Gen12 · 2U · 2 × Xeon 6 (v20) | L4 (8), RTX PRO 4500 (5), RTX PRO 6000 (3), H200 NVL (2) | H200 NVL and RTX PRO 6000 power-capped at 450 W, 27 °C; NVLink bridges not supported, so a split copy runs over PCIe |
+| ProLiant DL385 Gen11 · 2U · 2 × EPYC 9004/9005 (v49) | L4 (8), RTX PRO 4500 (4), RTX PRO 6000 (4), H200 NVL (4), MI350P (4) | H200 NVL with the 2-way S4A90C bridge only: a copy spans 2, or 4 as TP 2 × 2 stages. MI350P needs 450 W power capping; HPE targets shipping from December 2026 |
+| ProLiant Compute DL345 Gen12 · 2U · 1 × EPYC 9005 (v13) | L4 (6), RTX PRO 4500 (4), RTX PRO 6000 (2) | L4: 6 in the rear of the standard chassis, 4 in the front of the GPU chassis |
+| ProLiant Compute DL340 Gen12 · 2U · 1 × Xeon 6 (v16) | L4 (4) | front GPU chassis; the 4x kit needs a Rich I/O 6xx1P |
+| ProLiant Compute ML350 Gen12 · 4U tower · 2 × Xeon 6 (v18) | L4 (4), RTX PRO 4500 (4) | external GPU fan kit for 30 °C |
 | ProLiant ML110 Gen11 · tower · 1 × Xeon (v36) | L4 (2) | CPU limited to 150 W; 25 °C |
-| ProLiant Compute DL320 Gen12 · 1U · 1 × Xeon 6 (v21) | L4 (4), L40S (2) | GPU server needs a Rich I/O 6xx1P; above 270 W, the closed-loop liquid cooling fan kit |
+| ProLiant Compute DL320 Gen12 · 1U · 1 × Xeon 6 (v21) | L4 (4) | GPU server needs a Rich I/O 6xx1P; above 270 W, the closed-loop liquid cooling fan kit |
 | ProLiant Compute DL325 Gen12 · 1U · 1 × EPYC 9005 (v13) | L4 (4) | front of the GPU server |
 | ProLiant Compute DL360 Gen12 · 1U · 2 × Xeon 6 (v20) | L4 (3) | low-profile, rear slots |
 | ProLiant DL365 Gen11 · 1U · 2 × EPYC 9004/9005 (v46) | L4 (2), RTX PRO 4500 (2) | GPU CTO model |
-| ProLiant DL145 Gen11 · 2U edge · 1 × EPYC 8004 (v23) | L4 (3), L40S (1), RTX PRO 4500 (1) | |
+| ProLiant DL145 Gen11 · 2U edge · 1 × EPYC 8004 (v23) | L4 (3), RTX PRO 4500 (1) | |
 | ProLiant Compute XD685 · 5U DLC / 6U air · 2 × EPYC 9005 (v16) | HGX H200, HGX B200, HGX B300, MI355X | whole 8-GPU systems; H200 air-cooled in 6U or liquid in 5U; B200, B300 and MI355X liquid-cooled only, in 5U |
 | Compute XD690 · 10U air · 2 × Xeon 6 (v6) | HGX B300 | whole 8-GPU system, air-cooled: the B300 without facility water; about 500 lb |
 | ProLiant DL585a Gen13 · 10U · 2 × EPYC 9006 (v1) | RTX PRO 6000 (8) | 1, 2, 4 or 8 cards, on a PCIe Gen6 switchboard shared by both CPUs; two processors only |
@@ -78,6 +78,10 @@ Separately, one copy of a model is split across 1, 2, 4 or 8 GPUs. Serving engin
 **Several models:** **Add another model** sizes up to four models together, each with its own users, workloads, precision and speed goal. Tabs above the controls switch between them; overhead, prompt caching and Server apply to all. Each model runs as copies of its own on GPUs of its own, sized as it would be alone but before rounding up to a server size. The copies of every model are then packed into servers of one kind of board, the widest first, so every server but the last is full; a server that isn't full shrinks to the smallest size the board comes in, and its spare GPUs run extra copies of the models closest to their goals. Each model then uses the fewest GPUs per copy that still meet its goal; on its own, each is sized on no more servers than Nodes allows. The suggestion is the board where every model meets its goal with the least GPU memory in all. A Models panel shows how each model runs and the GPUs of every server; with Server set to NVIDIA guidance, each server is sized for the models on it, its storage holding each one's weights once.
 
 **Thinking models:** the Thinking switch under Reply length sets how many tokens a model thinks before answering. **Users see the thinking** says which wait the speed goal is judged on. On (the default), the UI streams the thinking, so it's the first token. Off, users wait for the answer, so the tile becomes **Answer starts** and the goal's limit applies to that: within 15 s for Fast, 30 s for Smooth chat and 60 s for Readable, limits of the estimator's own, since a first reply in 1 to 5 s is out of reach once thousands of thinking tokens come first.
+
+**Two pages.** `index.html` is the LLM Inference Estimator, for text (chat, RAG, agents, summaries). `vision.html` is the Vision Inference Estimator, for images and video: it lists only the models that take images, offers the Image understanding and Video stream workloads, and starts on Nemotron 3.5 Super VL watching video streams. The text page never counts images or video. Each page links to the other, and a link opened on the wrong page (a vision link on `index.html`, or a text link on `vision.html`) moves to the right one with its settings; vision links carry `sz=vis`.
+
+`vision.html` is `index.html` with two lines changed (which sizer it is, and its title), so both stay self-contained and the engine exists once. After any change to `index.html`, run `node validation/vision-page.mjs` to rewrite it; `--check` fails if it is out of date, and the Container workflow runs that check.
 
 **Images (vision-language models):** 27 of the models take images, and say so under the model picker: the Qwen3.5, 3.6 and 3.8 models, Qwen3-VL and Qwen2.5-VL, Gemma 3 and 4, Llama 4 Scout, Muse Spark Open, the current Mistral models, Nemotron 3.5 Super VL and Bolt, DeepSeek V4.1 Flash, GLM-5.3 Flash, Kimi K3 and MiniMax-M3 and M3.1 Flash. On those, **Images per request** appears under Reply length, and once there is an image, **Each image is a** asks what it is, and the **Image understanding** workload starts at one image with 1K of text. Each added workload has its own image count.
 
@@ -104,7 +108,7 @@ Image size is picked by what the image is, each a common resolution counted at i
 - **Load.** A user sends the next request on getting a reply; a stream sends its next window when its stride is up. So a stream workload's requests arrive at streams ÷ seconds between windows, or as fast as they are answered if that is slower (the stream has fallen behind).
 - **The goal, in a stream's terms.** When every workload on the model is a video stream, the Speed goal reads **Answer starts within 5 s / 2 s / 1 s**: the first reply to each check comes within that time. The chat goals' floor on tokens a second (10, 20 or 40) is dropped, since it is how fast a person reads a chat reply; a stream's short answers are bounded by keeping up instead. With a chat or other workload on the same model, the goal and its floor are as for chat, since every request shares one speed.
 - **Keeping up.** With a goal set, a stream workload meets it only if each window is answered before the next arrives, at the cautious end of the estimate: first token at its slow end plus the reply at the low end of speed, within the stride. The Keeps up tile says so, and Show the math has the row and the share of streams with a window in flight. With Any speed, nothing checks it.
-- **Decoding the feeds.** A feed is decoded before any frame is sampled from it, and with H.264 or HEVC that is every frame the camera sends: streams × 30 frames a second at the resolution picked under Cameras send (720p to 4K, 1080p by default). The Video decode tile says where it runs, and the server is sized for it. On the GPUs: their hardware decoders (NVDEC) where NVIDIA lists them (4 on L4, 3 on L40S, 7 on H200 and B200), at NVIDIA's indicative 1080p rate per decoder (771 frames a second on H200, 903 on L4 and L40S, 1,872 on B200), planned to 70% of it. On the CPUs: software decode at an assumed 240 frames a second of 1080p per core (the page's own assumption, not a benchmark), and those cores are added to the server's CPUs in steps of 8 (the CPU cores tile and the bill of materials say how many). Where that would take a server past 256 cores, or on a whole 8-GPU system whose CPUs aren't sized here, the tile asks for an ingest server of about the cores needed. RTX PRO, B300 and AMD boards aren't in NVIDIA's list, so no hardware decoders are counted for them. Decoding on the GPUs needs a serving stack that uses NVDEC (NVIDIA Dynamo does; plain vLLM decodes on the CPU), and the decoded frames' GPU memory isn't counted. Sources: [Dynamo video decode GPU requirements](https://docs.nvidia.com/dynamo/dev/multimodal/video-decode-gpu-requirements.md), [NVDEC Application Note](https://docs.nvidia.com/video-technologies/video-codec-sdk/13.1/nvdec-application-note/index.html).
+- **Decoding the feeds.** A feed is decoded before any frame is sampled from it, and with H.264 or HEVC that is every frame the camera sends: streams × 30 frames a second at the resolution picked under Cameras send (720p to 4K, 1080p by default). The Video decode tile says where it runs, and the server is sized for it. On the GPUs: their hardware decoders (NVDEC) where NVIDIA lists them (4 on L4, 7 on H200 and B200), at NVIDIA's indicative 1080p rate per decoder (771 frames a second on H200, 903 on L4, 1,872 on B200), planned to 70% of it. On the CPUs: software decode at an assumed 240 frames a second of 1080p per core (the page's own assumption, not a benchmark), and those cores are added to the server's CPUs in steps of 8 (the CPU cores tile and the bill of materials say how many). Where that would take a server past 256 cores, or on a whole 8-GPU system whose CPUs aren't sized here, the tile asks for an ingest server of about the cores needed. RTX PRO, B300 and AMD boards aren't in NVIDIA's list, so no hardware decoders are counted for them. Decoding on the GPUs needs a serving stack that uses NVDEC (NVIDIA Dynamo does; plain vLLM decodes on the CPU), and the decoded frames' GPU memory isn't counted. Sources: [Dynamo video decode GPU requirements](https://docs.nvidia.com/dynamo/dev/multimodal/video-decode-gpu-requirements.md), [NVDEC Application Note](https://docs.nvidia.com/video-technologies/video-codec-sdk/13.1/nvdec-application-note/index.html).
 - **Thinking.** Thinking tokens are written before every answer, so a few thousand of them take longer than the stride on any hardware. Picking Video stream therefore turns Thinking off where the model allows it (leaving the preset puts it back at the model's default; a link keeps what it says). If it is on, the panel says how many tokens it adds and the advice names it first.
 - **Cautious on memory and speed.** KV cache and the decode batch are sized as if every stream had a window in flight at once. That is the worst case (windows landing together); when windows are answered early, real use is lower.
 
@@ -129,11 +133,11 @@ NVIDIA's guide also covers network cards, remote management and TPM; the page le
 
 ## Use it
 
-Open `index.html` in a browser. It is one self-contained file with no build step and no server.
+Open `index.html` in a browser for text, or `vision.html` for images and video. Each is one self-contained file that needs no server.
 
 ## Run it in a container
 
-The image is nginx plus that one file, about 20 MB, running as a non-root user on port 8080.
+The image is nginx plus those two files, about 20 MB, running as a non-root user on port 8080.
 
 ```bash
 docker compose up --build

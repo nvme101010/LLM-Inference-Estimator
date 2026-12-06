@@ -8,8 +8,15 @@ import { readFileSync } from "node:fs";
 
 export const INDEX = new URL("../index.html", import.meta.url);
 
+/* Boards the page no longer offers, kept here so the benchmark runs made on them still check the speed
+   model: its constants were fitted on those runs too. The row is the page's own, as it was when removed. */
+const RETIRED = [
+  {n:"L40S", cap:48, mem:"GDDR6", bw:864, flops:362, fp8:true, fp4:false, link:false, lbw:32, lname:"PCIe Gen4", slot:4, bench:true},
+];
+const boardOf = (P, n) => P.GPUS.find(b=> b.n===n) || RETIRED.find(b=> b.n===n);
+
 /* a run on AMD's software stack (ROCm): kept out of the fit on NVIDIA boards, it fits CAL.rocm instead */
-export const onRocm = (P, p) => P.GPUS.find(b=> b.n===p.board)?.stack==="rocm";
+export const onRocm = (P, p) => boardOf(P, p.board)?.stack==="rocm";
 
 /* what sweep.mjs and fleet.mjs also take from the page: the layout search and what it reads, one model's
    settings as a spec (specOf, withSpec), and the sizing of several models together (fleetFor and the
@@ -40,7 +47,7 @@ const BYTES = { FP8: 1, BF16: 2, FP16: 2 };
 /* one benchmark point: prompt caching off (the prompts are random), no thinking, the run's mean lengths,
    its split, its piece size and its number of requests in flight */
 export function predict(P, p){
-  const m = P.findModel(p.model), g = P.GPUS.find(b=> b.n===p.board);
+  const m = P.findModel(p.model), g = boardOf(P, p.board);
   if(!m || !g) throw new Error(`unknown model or board in ${JSON.stringify(p)}`);
   P.setModel(m);
   const mean = len => Math.round(len*(1 + p.spread)/2);
