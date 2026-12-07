@@ -221,6 +221,7 @@
   .vid-row{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,2fr) minmax(0,1fr) minmax(0,1fr); gap:10px 16px; align-items:end; margin-bottom:10px}
   .vid-row[hidden]{display:none}
   .vid-row label.fld{margin-bottom:3px; font-size:11px}
+  .vid-row label.fld small{display:block; font-weight:400; font-size:11px; color:var(--muted)}
   @media (max-width:760px){ .vid-row{grid-template-columns:repeat(2,minmax(0,1fr))} }
   @media (max-width:760px){
     .mix-row{grid-template-columns:repeat(3,minmax(0,1fr)); padding-bottom:10px; border-bottom:1px solid var(--line)}
@@ -640,7 +641,7 @@
             <option value="agent">Coding agent</option>
             <option value="summary">Long-document summary</option>
             <option value="vision">Image understanding</option>
-            <option value="stream">Video stream</option>
+            <option value="stream">Watch cameras</option>
             <option value="custom">Custom lengths</option>
           </select>
           <div class="hint" id="workloadHint"></div>
@@ -706,11 +707,11 @@
         </div>
       </div>
       <div id="vidWrap" class="mix" hidden>
-        <div class="mix-head">Video streams <span class="i" data-tip="video" tabindex="0">i</span></div>
+        <div class="mix-head">Watching cameras <span class="i" data-tip="video" tabindex="0">i</span></div>
         <div class="vid-row" id="vidRow">
-          <div><label class="fld" for="vstrideNum">Check every (seconds)</label><input type="number" id="vstrideNum" min="1" max="3600" step="1" value="10" inputmode="numeric"></div>
-          <div><label class="fld" for="vwinNum">Look back (seconds)</label><input type="number" id="vwinNum" min="1" max="3600" step="1" value="10" inputmode="numeric"></div>
-          <div><label class="fld" for="vdetail">Detail</label><select id="vdetail"></select></div>
+          <div><label class="fld" for="vstrideNum">Check every (seconds)<small>how soon you must know</small></label><input type="number" id="vstrideNum" min="1" max="3600" step="1" value="10" inputmode="numeric"></div>
+          <div><label class="fld" for="vwinNum">Look back (seconds)<small>the longest event to catch</small></label><input type="number" id="vwinNum" min="1" max="3600" step="1" value="10" inputmode="numeric"></div>
+          <div><label class="fld" for="vdetail">Detail<small>how small or fast the thing to spot is</small></label><select id="vdetail"></select></div>
           <div id="vfpsBox" hidden><label class="fld" for="vfpsSel">Frames a second</label><select id="vfpsSel"></select></div>
           <div id="vpxBox" hidden><label class="fld" for="vidRes">Video resolution</label><select id="vidRes"></select></div>
           <div><label class="fld" for="camSel">Cameras send <span class="i" data-tip="decode" tabindex="0">i</span></label><select id="camSel"></select></div>
@@ -2108,7 +2109,7 @@ const GOAL_NAMES = {
 };
 /* the goal in words, for the thinking as users see it */
 const goalDesc = () => { const g = goalNow();
-  if(allStreams()) return S.goal==="any" ? "No goal: the smallest setup that holds the model. Nothing checks that the streams keep up."
+  if(allStreams()) return S.goal==="any" ? "No goal: the smallest setup that holds the model. Nothing checks that the cameras keep up."
     : `${hideThink() ? `Each answer starts within ${g.ans} s of its check` : `The first reply to each check comes within ${g.ttft} s`}, and every check is answered before the next one arrives.`;
   return S.goal!=="any" && hideThink() ? `${g.tps}+ tok/s per user, answer within ${g.ans} s.` : g.desc; };
 /* A goal is met only if the cautious end of the likely range reaches it: speed per user at its low end,
@@ -2135,7 +2136,7 @@ const meetsGoal = t => tpsLow(t) >= goalNow().tps && waitHigh(t) <= waitLimit() 
 /* how far a setup is from the goal, on whichever side is worse: 1 or less means it's met */
 const goalGap = t => Math.max(goalNow().tps / tpsLow(t), waitHigh(t) / waitLimit(), ...(S.goal==="any" ? [] : streamsOf(t).map(x=> lastsHigh(t, x)/x.stride)));
 /* a figure against the goal, in words: short of it outright, or only at the cautious end */
-const tpsVsGoal  = t => { const g = goalNow().tps;  return !g ? "no floor for video streams: they are judged on keeping up" : t.perUser < g ? `below the ${g}+ goal` : tpsLow(t) < g ? `below the ${g}+ goal ${say("on the cautious side", "at the low end")}` : `meets the ${g}+ goal`; };
+const tpsVsGoal  = t => { const g = goalNow().tps;  return !g ? "no floor for watched cameras: they are judged on keeping up" : t.perUser < g ? `below the ${g}+ goal` : tpsLow(t) < g ? `below the ${g}+ goal ${say("on the cautious side", "at the low end")}` : `meets the ${g}+ goal`; };
 const ttftVsGoal = t => { const g = goalNow().ttft; return (t.ttft > g ? `over the ${g} s goal` : ttftHigh(t) > g ? `over the ${g} s goal ${say("on the cautious side", "at the slow end")}` : `within the ${g} s goal`) + streamVs(t); };
 const answerVsGoal = t => { const g = goalNow().ans; return (answerStart(t) > g ? `over the ${g} s goal` : answerHigh(t) > g ? `over the ${g} s goal ${say("on the cautious side", "at the slow end")}` : `within the ${g} s goal`) + streamVs(t); };
 /* a wait of seconds to minutes, as a figure and its unit, and the likely range of the answer's start */
@@ -2163,7 +2164,7 @@ const WORKLOADS = {
   agent:   {name:"Coding agent",          prompt:32768, reply:2048, chunk:8192, shared:4096, fresh:4096, desc:"Files, diffs and tool output sent on every step: 32K in, 2K out."},
   summary: {name:"Long-document summary", prompt:65536, reply:1024, chunk:8192, shared:256,  fresh:null, desc:"A long report or transcript condensed to a page: 64K in, 1K out."},
   vision:  {name:"Image understanding",   prompt:1024,  reply:512,  chunk:2048, shared:512,  fresh:null, img:1, desc:"A photo, scan or screenshot with a question about it: one image and 1K of text in, 512 out."},
-  stream:  {name:"Video stream",          prompt:512,   reply:128,  chunk:2048, shared:256,  fresh:null, vfps:2, vwin:10, vstride:10, desc:"Live camera or screen feeds, checked every few seconds: a stretch of video and a question in, a short answer out. Set how often and how closely under Video streams."},
+  stream:  {name:"Watch cameras",         prompt:512,   reply:128,  chunk:2048, shared:256,  fresh:null, vfps:2, vwin:10, vstride:10, desc:"Cameras, or screen feeds, watched for events: every few seconds, a stretch of video and a question in, a short answer out. Set how soon you must know and how long an event lasts under Watching cameras."},
   custom:  {name:"Custom",                                                      desc:"Your own prompt and reply lengths."},
 };
 
@@ -2457,7 +2458,9 @@ const mixed    = () => S.extra.length > 0;
 const allUsers = () => S.extra.reduce((n, w)=> n + w.users, S.users);
 const mixAt    = n => { const all = allUsers(); return groups().map(w=> ({w, users: w.users*n/all, ctx: w.prompt + mediaTok(w) + S.thinking + w.reply})); };
 /* what is counted: streams when the model's one workload is a video stream, else users */
-const people = n => (allStreams() ? "stream" : "user") + (n===1 ? "" : "s");
+const people = n => (allStreams() ? "camera" : "user") + (n===1 ? "" : "s");
+/* for cameras, what a count of them comes to on each GPU: the figure a cost per camera is worked from */
+const perGpu = (n, gpus) => allStreams() && n && gpus && n < 1e5 ? `<br>about ${n/gpus >= 10 ? commas(Math.round(n/gpus)) : +(n/gpus).toFixed(1)} a GPU` : "";
 /* each workload's name, numbered when two share one ("Custom 1", "Custom 2") */
 function groupNames(){
   const names = groups().map(w=> WORKLOADS[w.workload==="custom" && w.vwin > 0 ? "stream" : w.workload].name);
@@ -3273,7 +3276,7 @@ function statsHtml(d){
        : statCell("ttft", "First token", ...timeSpan(t.ttft), `estimate ${fmtTime(t.ttft).join(" ")}${S.goal!=="any" ? ` · goal under ${g.ttft} s` : ""}`
            + (S.thinking ? `<br>answer after ${fmtWait(answerStart(t))} of thinking users see` : "")))
     + keepCell(t) + decodeCell(d, false)
-    + statCell("capacity", "Room for", commas(d.room), people(d.room), d.room < all ? (d.room ? `of your ${commas(all)}: below the goal past that` : `of your ${commas(all)}: none within the goal`) : `you have ${commas(all)}`, d.room < all ? "warn" : "")
+    + statCell("capacity", "Room for", commas(d.room), people(d.room), d.room < all ? (d.room ? `of your ${commas(all)}: below the goal past that` : `of your ${commas(all)}: none within the goal`) : `you have ${commas(all)}` + perGpu(d.room, d.gpus), d.room < all ? "warn" : "")
     + statCell("srvGpu", "GPU memory", boxTotal(d.memGB).split(" ")[0], S.unit, `${fmtMem(d.perGB)} used of ${boxMem(d.g)} per card`)
     + `</div>`;
 }
@@ -3529,7 +3532,7 @@ function configCard(c, eyebrow, cmp, back = "", cfgs = []){
     + `<section class="rec-col"><h3 class="colh">Estimated performance</h3>${statsHtml(d)}`
     + (extrap ? `<p class="cap">${say("Speeds are estimated from the spec sheet", "Speeds are extrapolated")}: the ${esc(d.g.n.replace(" Blackwell", ""))} has no published benchmark here <span class="i" data-tip="extrap" tabindex="0">i</span>. Load-test before quoting them.</p>` : "")
     + (warmParts().length ? `<p class="cap">${cacheNote(warmParts())}</p>` : "")
-    + (grow ? `<p class="rec-grow">Room to grow: ${grow.nodes ? `with the last server filled, ${growText(grow)} on ${serversText(grow)}` : `${growText(grow)} in this server`} serve up to ${commas(grow.room)} users.</p>` : "")
+    + (grow ? `<p class="rec-grow">Room to grow: ${grow.nodes ? `with the last server filled, ${growText(grow)} on ${serversText(grow)}` : `${growText(grow)} in this server`} serve up to ${commas(grow.room)} ${people(grow.room)}.</p>` : "")
     + `<h3 class="colh">Layout</h3><p class="rec-why">${layoutWhy(c, d)}</p>`
     + `</section></div>`
     + gpusBox(c, cfgs) + layoutsBox(c)
@@ -4273,7 +4276,8 @@ function renderVerdict({m, r, tp, reps, totGB, perGB, g, fits, active, picked, s
                  (answerAt !== null ? `<div class="n2">answer after ${fmtWait(answerAt)} <small>of thinking users see</small></div>` : "")
                  + perWl + queued + (hasGoal ? ttftVsGoal(speed) : `${commas(speed.prompt)} ${say("new tokens to read", "new prompt tokens")}`) + `<br>estimate ${fmtTime(speed.ttft).join(" ")}${extrapBadge(g)}`,
                  slowWait ? "warn" : ""))
-    + (speed ? keepCell(speed) : "") + (active && fits ? decodeCell(active, !!systemOf(g)) : "");
+    + (speed ? keepCell(speed) : "") + (active && fits ? decodeCell(active, !!systemOf(g)) : "")
+    + (speed && active && fits && allStreams() ? roomCell(active) : "");
 }
 
 
@@ -4606,7 +4610,7 @@ function renderWorked(d){
     const hi = lastsHigh(t, y), ok = hi <= y.stride;
     ttftRows.push(row(many ? `${names[y.i]} keeps up` : "keeps up", `a window is answered in ${ms(y.ttft)} + ${commas(y.gen)} tokens ÷ ${fmtTps(t.perUser)} tok/s = ${ms(y.lasts)}, `
       + `at the cautious end ${ms(hi)} ${ok ? "≤" : ">"} the ${y.stride} s to the next ` + check(ok, ok ? "✓" : "✗")
-      + `; ${Math.min(100, Math.round(100*y.lasts/y.stride))}% of streams have a window in flight on average, and memory is sized for all of them`));
+      + `; ${Math.min(100, Math.round(100*y.lasts/y.stride))}% of cameras have a window in flight on average, and memory is sized for all of them`));
   }
   if(S.thinking){
     ttftRows.push(row(hideThink() ? "answer starts" : "answer after thinking",
@@ -4619,7 +4623,7 @@ function renderWorked(d){
   const busyCopies = copiesBusy(d), lasts = x.ttft + x.gen/t.perUser;
   const outCard = card("Output, all users", `${fmtTps(t.total*busyCopies)} tok/s`, [
     row("a request lasts", `${ms(x.ttft)} to first token + ${commas(x.gen)} tokens ÷ ${fmtTps(t.perUser)} tok/s = ${fmtWait(lasts)}${many ? ` · ${names[x.i]}` : ""}`),
-    row("requests a second", many ? `Σ users ÷ how long each request lasts = ${fmtRate(t.rate)}/s` : x.stride && lasts <= x.stride ? `${commas(x.users)} streams ÷ ${x.stride} s between windows = ${fmtRate(t.rate)}/s`
+    row("requests a second", many ? `Σ users ÷ how long each request lasts = ${fmtRate(t.rate)}/s` : x.stride && lasts <= x.stride ? `${commas(x.users)} cameras ÷ ${x.stride} s between windows = ${fmtRate(t.rate)}/s`
       : `${commas(x.users)} users ÷ ${fmtWait(lasts)} = ${fmtRate(t.rate)}/s`),
     row("output", (many ? `Σ requests/s × (thinking + reply)` : `${fmtRate(t.rate)}/s × ${commas(x.gen)} tokens`)
       + `${busyCopies!==1 ? ` × ${+busyCopies.toPrecision(3)} copies` : ""} = ${fmtTps(t.total*busyCopies)} tok/s, ${perMin(t.rate*busyCopies)} replies a minute`),
@@ -4631,14 +4635,14 @@ function renderWorked(d){
   if(cap.perCopy && cap.perCopy < 1e5){
     const nx = cap.perCopy + 1, rx = compute(d.tpw, nx, d.pp), gx = rx.perGPU/GB, fitsX = gx <= usable;
     const tx = fitsX ? throughput(g, d.tpw, S.chunk, nx, d.pp) : null;
-    roomRows.push(row(`at ${commas(cap.perCopy)} users`, `fits and ${hasGoal ? "meets the goal" : "holds"} ` + check(true, "✓")));
-    roomRows.push(row(`at ${commas(nx)} users`, !fitsX
+    roomRows.push(row(`at ${commas(cap.perCopy)} ${people(cap.perCopy)}`, `fits and ${hasGoal ? "meets the goal" : "holds"} ` + check(true, "✓")));
+    roomRows.push(row(`at ${commas(nx)} ${people(nx)}`, !fitsX
       ? `${fmtMemN(gx)} per GPU > ${fmtMemN(usable)} usable ` + check(false, "✗ memory")
       : tpsLow(tx) < goal.tps ? `${fmtTpsShort(tpsLow(tx))} tok/s at the low end < ${goal.tps} ` + check(false, "✗ speed")
       : `${hideThink() ? fmtWait(answerHigh(tx)) : ms(ttftHigh(tx))} at the slow end > ${hideThink() ? goal.ans : goal.ttft} s ` + check(false, hideThink() ? "✗ answer" : "✗ first token")));
-    roomRows.push(row("room", `${commas(cap.perCopy)} per copy × ${d.reps} cop${d.reps===1 ? "y" : "ies"} = ${commas(cap.perCopy*d.reps)} users`));
+    roomRows.push(row("room", `${commas(cap.perCopy)} per copy × ${d.reps} cop${d.reps===1 ? "y" : "ies"} = ${commas(cap.perCopy*d.reps)} ${people(cap.perCopy*d.reps)}`));
   }
-  const roomCard = roomRows.length ? card("Room for", `${commas(cap.perCopy*d.reps)} users`, roomRows) : "";
+  const roomCard = roomRows.length ? card("Room for", `${commas(cap.perCopy*d.reps)} ${people(cap.perCopy*d.reps)}`, roomRows) : "";
 
   // GPUs: copies for everyone at that room, each on its GPUs
   const all = d.need!==undefined || d.room!==undefined ? allUsers() : u*d.reps;
@@ -4729,7 +4733,7 @@ const SIZERS = {
   llm: {title:"LLM Inference Estimator", sub:"The HPE server and GPUs your models and users need. Each model runs within one server.",
         ask:"What do you want to run?", presets:["chat", "rag", "agent", "summary", "custom"],
         page:"index.html", other:"Sizing images or video? Vision estimator →"},
-  vis: {title:"Vision Inference Estimator", sub:"The HPE server and GPUs for models that read images and watch video streams.",
+  vis: {title:"Vision Inference Estimator", sub:"The HPE server and GPUs for models that read images and watch cameras for events.",
         ask:"What should the model look at?", presets:["vision", "stream", "custom"], model:"nemo35-super-vl", workload:"stream",
         page:"vision.html", other:"Sizing text only? LLM estimator →"},
 };
@@ -5171,12 +5175,20 @@ const camSel = $('camSel');
 camSel.innerHTML = CAM.map(r=> `<option value="${r.id}">${r.n}, ${CAM_FPS} fps</option>`).join("");
 camSel.addEventListener('change', ()=>{ S.cam = camSel.value; render(); });
 vidResSel.innerHTML = VID_RES.map(r=> `<option value="${r.id}">${r.n}, ${r.w} × ${r.h}</option>`).join("");
+/* Room for, in the GPU view, where every workload is cameras: the most this setup watches within the goal */
+function roomCell(d){
+  const c = capacityFor(d), all = allUsers();
+  if(!(c.users < 1e5)) return "";
+  return statCell("capacity", "Room for", commas(c.users), people(c.users),
+    (c.users < all ? `of your ${commas(all)}` : `you have ${commas(all)}`) + perGpu(c.users, d.gpus), c.users < all ? "warn" : "");
+}
+
 let vidCustom = false;                   // Custom picked: the frame rate and size show, even when they match a level
 const detailOf = () => { const v = activeModel().vis?.video;
   return Object.keys(VID_DETAIL).find(k=> VID_DETAIL[k].fps===S.vfps && (v?.per || VID_DETAIL[k].res===vidRes().id)) || "custom"; };
 function syncVid(){
   const m = activeModel(), v = m.vis?.video, on = S.vwin > 0 && S.sizer==="vis";
-  document.querySelector('label[for=usersNum]').textContent = on && v ? "Concurrent streams" : "Concurrent users";
+  document.querySelector('label[for=usersNum]').textContent = on && v ? "Cameras watched" : "Concurrent users";
   $('vidWrap').hidden = !on;
   if(!on) return;
   $('vidRow').hidden = !v;
@@ -5197,12 +5209,12 @@ function vidHint(w){
   if(!v) return m.custom ? " A custom model is sized on text alone: add its video tokens to the prompt length." : ` ${m.n} doesn't read video, so the video isn't counted. Pick a model that says "takes images and video" under its name.`;
   const n = vidGroups(w), want = vidWant(w), frames = k => commas(k*v.group);
   if(!n) return " The video doesn't fit this model's context.";
-  return ` Every ${w.vstride} s, each stream sends its last ${w.vwin} s of video: ${frames(n)} frames, which ${m.n} reads as ${commas(vidTok(w))} tokens.`
+  return ` Every ${w.vstride} s, each camera sends its last ${w.vwin} s of video: ${frames(n)} frames, which ${m.n} reads as ${commas(vidTok(w))} tokens.`
     + (n < want ? ` That is the most it takes in one request; ${frames(want)} were asked for, so lower the detail or look back less.` : "")
     + (w.vwin > w.vstride ? ` The windows overlap, so each second of video is read ${+(w.vwin/w.vstride).toFixed(1)} times.` : w.vwin < w.vstride ? ` ${w.vstride - w.vwin} s of every ${w.vstride} go unwatched.` : "")
-    + (S.goal==="any" ? " With no speed goal, nothing checks that the streams keep up." : " To meet the speed goal, each answer must come before the next window arrives.")
+    + (S.goal==="any" ? " With no speed goal, nothing checks that the cameras keep up." : " To meet the speed goal, each answer must come before the next window arrives.")
     + (S.thinking ? ` ${m.n} also thinks for ${commas(S.thinking)} tokens before each answer, which takes far longer than the answer itself: `
-        + (thinksOf(m)==="always" ? "it can't be switched off, so lower Thinking as far as the task allows." : "turn Thinking off for streams, or lower it.") : "");
+        + (thinksOf(m)==="always" ? "it can't be switched off, so lower Thinking as far as the task allows." : "turn Thinking off for watched cameras, or lower it.") : "");
 }
 const secs = el => { const n = Math.round(+el.value); return el.value==="" || !(n>=1) ? null : Math.min(n, 3600); };
 vwinNum.addEventListener('input', ()=>{ const n = secs(vwinNum); if(n===null) return; S.vwin = n; setLengths(); render(); });
@@ -6073,9 +6085,9 @@ if(!TOP && window.claude && typeof window.claude.use==="function")
 
 /* ---------------- tooltips ---------------- */
 const TIPS = {
-  decode:"A camera's feed is decoded before any frame is sampled from it, and with H.264 or HEVC that means every frame the camera sends: streams × 30 frames a second at the camera's resolution. The tile says where it runs, and the server is sized for it. On the GPUs: their hardware decoders (NVDEC), where NVIDIA lists them for the board, at NVIDIA's indicative rate per decoder (771 frames a second of 1080p on H200, 903 on L4, 1,872 on B200), planned to 70% of it. On the CPUs: software decode at an assumed 240 frames a second of 1080p per core, and those cores are added to the server's CPUs, in steps of 8. Ingest server: the cores would take a server past 256 in all, or it is a whole 8-GPU system whose CPUs aren't sized here, so decode goes on a separate server of about the cores shown. Decoding on the GPUs needs the serving stack to use NVDEC (NVIDIA Dynamo does; plain vLLM decodes on the CPU), and decoded frames take some GPU memory that isn't counted.",
-  keepsUp:"Each video stream sends a window on its own clock. It keeps up when a window is answered (first token, then the reply at the speed per user) before the next one arrives. Judged at the cautious end of both estimates, as the speed goal is: first token at its slow end, speed at its low end. Yes = it does even then; Barely = it does on the estimate but not at the cautious end; No = windows arrive faster than they are answered, so the stream falls behind and skips to the newest window.",
-  video:"A live feed is cut into windows: every so many seconds each stream sends the last window of video, sampled at the frame rate, with a question. The model turns the frames into prompt tokens, which are read in full for every window, since a sliding window breaks the prompt cache. A stream sends its next window on its own clock, so requests arrive at streams ÷ seconds between windows, and with a speed goal set each window must be answered before the next arrives, at the cautious end of the estimate. Memory and the decode batch are sized as if every stream had a window in flight at once. Frames are counted at the video resolution picked; decoding the video is not sized, and the encoder's time is modeled, not fitted to a benchmark.",
+  decode:"A camera's feed is decoded before any frame is sampled from it, and with H.264 or HEVC that means every frame the camera sends: cameras × 30 frames a second at the camera's resolution. The tile says where it runs, and the server is sized for it. On the GPUs: their hardware decoders (NVDEC), where NVIDIA lists them for the board, at NVIDIA's indicative rate per decoder (771 frames a second of 1080p on H200, 903 on L4, 1,872 on B200), planned to 70% of it. On the CPUs: software decode at an assumed 240 frames a second of 1080p per core, and those cores are added to the server's CPUs, in steps of 8. Ingest server: the cores would take a server past 256 in all, or it is a whole 8-GPU system whose CPUs aren't sized here, so decode goes on a separate server of about the cores shown. Decoding on the GPUs needs the serving stack to use NVDEC (NVIDIA Dynamo does; plain vLLM decodes on the CPU), and decoded frames take some GPU memory that isn't counted.",
+  keepsUp:"Each camera sends a window, its last few seconds of video, on its own clock. It keeps up when a window is answered (first token, then the reply at the speed per user) before the next one arrives. Judged at the cautious end of both estimates, as the speed goal is: first token at its slow end, speed at its low end. Yes = it does even then; Barely = it does on the estimate but not at the cautious end; No = windows arrive faster than they are answered, so the camera falls behind and skips to the newest window.",
+  video:"Check every is how soon an event is noticed: at worst that long plus the time to answer. Look back is the longest event one look can hold, since the model remembers nothing between checks. Detail is how many frames a second are kept and how large. A live feed is cut into windows: every so many seconds each camera sends the last window of video, sampled at the frame rate, with a question. The model turns the frames into prompt tokens, which are read in full for every window, since a sliding window breaks the prompt cache. A camera sends its next window on its own clock, so requests arrive at cameras ÷ seconds between windows, and with a speed goal set each window must be answered before the next arrives, at the cautious end of the estimate. Memory and the decode batch are sized as if every camera had a window in flight at once. Frames are counted at the video resolution picked; decoding the feeds is sized apart (the Video decode tile), and the encoder's time is modeled, not fitted to a benchmark.",
   img:"Images sent with each request, on a model that takes them. The vision encoder turns each image into prompt tokens (the count follows the model's own processor and the image size), so they fill context and KV cache like text and are read before the first reply, after the encoder's own pass. They count as new on every request. Pick what the image is (a screenshot, a scanned page, a photo) and it is counted at that resolution; audio and CPU-side decoding and resizing are not sized. The encoder's time is modeled, not fitted to a benchmark.",
   weights:"The parameters themselves, loaded once and held for the life of the process. Size = params × bytes per parameter. Fixed — it never grows with users or context.",
   kv:"Cached keys and values for every token already processed, so the model never recomputes them. Grows with context length AND with concurrent users at the same time — usually the first thing to blow the budget. Newer models shrink it with sliding windows, compression, or linear-attention layers that keep a fixed-size state. When one copy is split across more GPUs than a layer has KV heads, each GPU keeps its own copy of that layer's cache, so the total is larger on an 8-GPU split than on 4 or 2. Models with latent attention (DeepSeek, GLM, Kimi) are served data-parallel instead, so their cache isn't copied.",
@@ -6145,7 +6157,7 @@ const TIPS = {
 const TIPS_PLAIN = {
   decode:"Each camera sends compressed video, and it has to be unpacked before the model can look at any frame: all 30 frames a second from every camera, not only the few the model reads. This says where that work can run: on the graphics cards' built-in video decoders, on the server's processors, or on a separate server when it is too much for either. Processors are added to the server when the work lands on them.",
   keepsUp:"Whether the answer about one piece of video comes back before the next piece arrives. Yes means it does with room to spare. Barely means it probably does, but too closely to count on. No means video arrives faster than it can be answered, so the system falls further and further behind.",
-  video:"A live video feed is sent to the model a piece at a time: every few seconds, the last few seconds of video and a question. More seconds, more frames a second or bigger frames all mean more for the model to read each time. With a speed goal set, the page checks that each piece is answered before the next one arrives. Each concurrent user is one video stream.",
+  video:"A live video feed is sent to the model a piece at a time: every few seconds, the last few seconds of video and a question. More seconds, more frames a second or bigger frames all mean more for the model to read each time. With a speed goal set, the page checks that each piece is answered before the next one arrives. Each camera is one feed. Check every sets how soon you hear of an event; Look back sets the longest event one look can catch.",
   img:"How many pictures come with each request, and what kind they are (a screenshot, a scanned page, a photo). The model turns each picture into tokens, as if it were extra text in the prompt, so pictures take memory and add to the wait for a first reply. Bigger pictures usually mean more tokens. Video and audio are not covered.",
   srvDisk: srvDiskPlain(null),
   words:"Plain wording explains things in everyday words. Technical wording uses the terms engineers use. Only the explanations change; every number and recommendation stays the same.",
