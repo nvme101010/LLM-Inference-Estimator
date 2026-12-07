@@ -222,6 +222,7 @@
   .vid-row[hidden]{display:none}
   .vid-row label.fld{margin-bottom:3px; font-size:11px}
   .vid-row label.fld small{display:block; font-weight:400; font-size:11px; color:var(--muted)}
+  .doc-row{grid-template-columns:repeat(3,minmax(0,1fr))}
   @media (max-width:760px){ .vid-row{grid-template-columns:repeat(2,minmax(0,1fr))} }
   @media (max-width:760px){
     .mix-row{grid-template-columns:repeat(3,minmax(0,1fr)); padding-bottom:10px; border-bottom:1px solid var(--line)}
@@ -641,6 +642,7 @@
             <option value="agent">Coding agent</option>
             <option value="summary">Long-document summary</option>
             <option value="vision">Image understanding</option>
+            <option value="docs">Read documents</option>
             <option value="stream">Watch cameras</option>
             <option value="custom">Custom lengths</option>
           </select>
@@ -705,6 +707,15 @@
             <div class="val"><input type="checkbox" id="seeOn" class="switch" role="switch" aria-labelledby="seeLbl" checked></div>
           </div>
         </div>
+      </div>
+      <div id="docWrap" class="mix" hidden>
+        <div class="mix-head">Reading documents <span class="i" data-tip="docs" tabindex="0">i</span></div>
+        <div class="vid-row doc-row" id="docRow">
+          <div><label class="fld" for="dpagesNum">Pages per document<small>a typical one</small></label><input type="number" id="dpagesNum" min="1" max="5000" step="1" value="10" inputmode="numeric"></div>
+          <div><label class="fld" for="docMode">Pages are read<small>scans have no text to extract</small></label><select id="docMode"></select></div>
+          <div id="docQBox"><label class="fld" for="docQ">Page quality<small>how small the text to read is</small></label><select id="docQ"></select></div>
+        </div>
+        <div class="hint" id="docHint"></div>
       </div>
       <div id="vidWrap" class="mix" hidden>
         <div class="mix-head">Watching cameras <span class="i" data-tip="video" tabindex="0">i</span></div>
@@ -2164,6 +2175,7 @@ const WORKLOADS = {
   agent:   {name:"Coding agent",          prompt:32768, reply:2048, chunk:8192, shared:4096, fresh:4096, desc:"Files, diffs and tool output sent on every step: 32K in, 2K out."},
   summary: {name:"Long-document summary", prompt:65536, reply:1024, chunk:8192, shared:256,  fresh:null, desc:"A long report or transcript condensed to a page: 64K in, 1K out."},
   vision:  {name:"Image understanding",   prompt:1024,  reply:512,  chunk:2048, shared:512,  fresh:null, img:1, desc:"A photo, scan or screenshot with a question about it: one image and 1K of text in, 512 out."},
+  docs:    {name:"Read documents",        prompt:512,   reply:512,  chunk:8192, shared:256,  fresh:null, dpages:10, desc:"Documents read a page at a time, as page images, as extracted text or as both: a document and a question in, an extraction or a summary out. Set the pages and how they are read under Reading documents."},
   stream:  {name:"Watch cameras",         prompt:512,   reply:128,  chunk:2048, shared:256,  fresh:null, vfps:2, vwin:10, vstride:10, desc:"Cameras, or screen feeds, watched for events: every few seconds, a stretch of video and a question in, a short answer out. Set how soon you must know and how long an event lasts under Watching cameras."},
   custom:  {name:"Custom",                                                      desc:"Your own prompt and reply lengths."},
 };
@@ -2328,14 +2340,41 @@ function vidGroups(w){
 }
 const vidWant = w => vidOn(w) ? Math.max(1, Math.ceil(w.vwin * w.vfps / activeModel().vis.video.group)) : 0;
 const vidTok   = w => vidGroups(w) * vidEach();
-const mediaTok = w => imgTok(w) + vidTok(w);       // what a request's images and video add to its prompt
+/* ---------------- documents ----------------
+   A model never reads a file: software in front of it turns each page into an image (rendered, as if
+   printed), into text (parsed out of the file, or by OCR), or into both, and that is what a request
+   carries. A workload reads documents of dpages pages each; how its pages are read (docMode) and at
+   what quality they are rendered (docQ: a letter page at so many dots an inch) are the model's, as an
+   image's size is. A page read as an image costs what an image of that size does on the model; one
+   read as text is taken as DOC_TEXT tokens, a full page of print (the page's own assumption). A
+   document that outgrows the context is sent as several requests of as many pages as fit. Pages are
+   new on every request, like images. Turning the files into pages is CPU work and is not sized. */
+const DOC_Q = [
+  {id:"draft", w:850,  h:1100, n:"Draft: 100 dpi",      res:"850 × 1100"},
+  {id:"std",   w:1275, h:1650, n:"Standard: 150 dpi",   res:"1275 × 1650"},
+  {id:"fine",  w:1700, h:2200, n:"Fine print: 200 dpi", res:"1700 × 2200"},
+];
+const DOC_Q_DEF = "std", DOC_TEXT = 700, DOC_MAX = 5000;
+const DOC_MODES = {img:"As images", txt:"As text", both:"As both"};
+const docQ     = () => resOf(DOC_Q, S.docQ, DOC_Q_DEF);
+const docOn    = w => S.sizer==="vis" && w.dpages > 0;
+const docImg   = () => S.docMode!=="txt" && !!activeModel().vis;     // a model that takes no images reads the text
+const docTxt   = () => S.docMode!=="img" || !activeModel().vis;
+const pageImg  = () => { if(!docImg()) return 0; const q = docQ(); return imageTokens(activeModel(), q.w, q.h); };
+const pageTok  = () => pageImg() + (docTxt() ? DOC_TEXT : 0);
+const docPages = w => docOn(w) ? Math.max(0, Math.min(w.dpages, Math.floor((activeModel().ctx - 512 - S.thinking - w.reply)/pageTok()))) : 0;   // the pages in one request
+const docTok   = w => docPages(w) * pageTok();
+const docReqs  = w => docPages(w) ? Math.ceil(w.dpages/docPages(w)) : 0;   // the requests one document takes
+const allDocs  = () => groups().every(docOn);
+const docFlops = m => m.vis?.enc ? 2 * m.vis.enc*1e9 * pageImg() * (m.vis.merge||1) : 0;   // the encoder's pass over one page
+const mediaTok = w => imgTok(w) + vidTok(w) + docTok(w);       // what a request's images, video and pages add to its prompt
 /* the encoder's pass over one group of frames */
 const vidFlops = m => m.vis?.enc && m.vis.video ? 2 * m.vis.enc*1e9 * (vidEach() - m.vis.video.extra) * (m.vis.merge||1) : 0;
 /* the vision encoder's pass over one image, in FLOPs: every patch through every parameter, a multiply and an add */
 const encFlops = m => m.vis?.enc ? 2 * m.vis.enc*1e9 * imgEach() * (m.vis.merge||1) : 0;
 /* a workload's prompt in words: its text tokens, and its images when it sends any */
-const imgText = w => { const n = imgsOf(w), v = vidGroups(w);
-  return (n ? ` + ${n} image${n===1 ? "" : "s"} (${commas(imgTok(w))} tok)` : "") + (v ? ` + ${w.vwin} s of video (${commas(vidTok(w))} tok)` : ""); };
+const imgText = w => { const n = imgsOf(w), v = vidGroups(w), d = docPages(w);
+  return (d ? ` + ${commas(d)} page${d===1 ? "" : "s"} (${commas(docTok(w))} tok)` : "") + (n ? ` + ${n} image${n===1 ? "" : "s"} (${commas(imgTok(w))} tok)` : "") + (v ? ` + ${w.vwin} s of video (${commas(vidTok(w))} tok)` : ""); };
 
 const DATA_AS_OF = "November 2026";   // when the model and board figures were last checked
 /* The estimator's version, carried in every shared link and summary. A link made under an older
@@ -2407,6 +2446,8 @@ const S = { wq:2, wqLbl:"NATIVE", kq:2, tp:1, pp:1, tpo:"auto", pipe:0, chunk:51
             workload:"chat", prompt:2048, reply:512, wantPrompt:2048, wantReply:512,
             img:0,             // images sent with each request of the first workload (an added one carries its own img)
             imgRes:IMG_DEF,    // their resolution (an id in IMG_RES), for every workload of this model
+            dpages:0,          // pages in each document the first workload reads (0 = it reads none; an added one carries its own)
+            docMode:"img", docQ:DOC_Q_DEF,   // how pages are read (DOC_MODES) and rendered (an id in DOC_Q), for every workload of this model
             vfps:0, vwin:0, vstride:0,   // the first workload's video, when it is a stream: frames a second sampled, seconds in a window, seconds between windows (0 = no video)
             cam:CAM_DEF,       // what each camera sends (an id in CAM), decoded before any frame is sampled
             vidRes:VID_DEF,    // its frames' resolution (an id in VID_RES), for every workload of this model
@@ -2435,7 +2476,7 @@ S.scope = new Set(CATALOG.servers.map(sv=> sv.id));   // every server in scope t
    belongs to the page, whatever the model. */
 const PER_MODEL = ["custom", "wq", "wqLbl", "kq", "tp", "pp", "tpo", "pipe", "chunk", "chunkBase", "users", "goal", "workload",
   "prompt", "reply", "wantPrompt", "wantReply", "think", "thinkTok", "thinking", "seeThink", "shared", "fresh",
-  "img", "imgRes", "vfps", "vwin", "vstride", "vidRes", "cam", "traffic", "trafficApplied", "extra"];
+  "img", "imgRes", "dpages", "docMode", "docQ", "vfps", "vwin", "vstride", "vidRes", "cam", "traffic", "trafficApplied", "extra"];
 const specOf   = () => structuredClone({m: M.id, ...Object.fromEntries(PER_MODEL.map(k=> [k, S[k]]))});
 const saveSpec = () => { S.models[S.edit] = specOf(); };
 function useSpec(spec){ M = findModel(spec.m); PER_MODEL.forEach(k=> S[k] = structuredClone(spec[k])); }
@@ -2458,7 +2499,7 @@ const mixed    = () => S.extra.length > 0;
 const allUsers = () => S.extra.reduce((n, w)=> n + w.users, S.users);
 const mixAt    = n => { const all = allUsers(); return groups().map(w=> ({w, users: w.users*n/all, ctx: w.prompt + mediaTok(w) + S.thinking + w.reply})); };
 /* what is counted: streams when the model's one workload is a video stream, else users */
-const people = n => (allStreams() ? "camera" : "user") + (n===1 ? "" : "s");
+const people = n => (allStreams() ? "camera" : allDocs() ? "document" : "user") + (n===1 ? "" : "s");
 /* for cameras, what a count of them comes to on each GPU: the figure a cost per camera is worked from */
 const perGpu = (n, gpus) => allStreams() && n && gpus && n < 1e5 ? `<br>about ${n/gpus >= 10 ? commas(Math.round(n/gpus)) : +(n/gpus).toFixed(1)} a GPU` : "";
 /* each workload's name, numbered when two share one ("Custom 1", "Custom 2") */
@@ -2763,10 +2804,10 @@ function throughput(g, tp, chunk = S.chunk, users = allUsers(), pp = 1){
     /* a request's images go through the vision encoder first, on one GPU at BF16, at the share of its
        compute that prompt reading reaches (modeled: no benchmark here sends images). It is part of the
        wait for a first token and of how long a request lasts, not of the engine's steps. */
-    const imgs = imgsOf(x.w), vgroups = vidGroups(x.w);
-    const enc = (imgs*encFlops(m) + vgroups*vidFlops(m)) / (g.flops*1e12 * CAL.mfuPrefill * eff);
+    const imgs = imgsOf(x.w), vgroups = vidGroups(x.w), pages = docPages(x.w);
+    const enc = (imgs*encFlops(m) + vgroups*vidFlops(m) + pages*docFlops(m)) / (g.flops*1e12 * CAL.mfuPrefill * eff);
     const stride = vgroups ? x.w.vstride : 0;                // a stream sends a window every stride seconds; 0 = a user, who sends on getting a reply
-    return {vgroups, stride, i, w:x.w, users:x.users, gen: S.thinking + x.w.reply, prompt:P, chunks, read, pause, prefillTps: P/read, secTok, attnPerTok, imgs, enc};
+    return {vgroups, stride, i, w:x.w, users:x.users, gen: S.thinking + x.w.reply, prompt:P, chunks, read, pause, prefillTps: P/read, secTok, attnPerTok, imgs, pages, enc};
   });
 
   /* Under load. Each of a workload's users sends a new request as soon as the last one is answered, so
@@ -3275,7 +3316,7 @@ function statsHtml(d){
            S.goal!=="any" && answerHigh(t) > g.ans ? "warn" : "")
        : statCell("ttft", "First token", ...timeSpan(t.ttft), `estimate ${fmtTime(t.ttft).join(" ")}${S.goal!=="any" ? ` · goal under ${g.ttft} s` : ""}`
            + (S.thinking ? `<br>answer after ${fmtWait(answerStart(t))} of thinking users see` : "")))
-    + keepCell(t) + decodeCell(d, false)
+    + keepCell(t) + decodeCell(d, false) + pagesCell(d)
     + statCell("capacity", "Room for", commas(d.room), people(d.room), d.room < all ? (d.room ? `of your ${commas(all)}: below the goal past that` : `of your ${commas(all)}: none within the goal`) : `you have ${commas(all)}` + perGpu(d.room, d.gpus), d.room < all ? "warn" : "")
     + statCell("srvGpu", "GPU memory", boxTotal(d.memGB).split(" ")[0], S.unit, `${fmtMem(d.perGB)} used of ${boxMem(d.g)} per card`)
     + `</div>`;
@@ -4277,7 +4318,7 @@ function renderVerdict({m, r, tp, reps, totGB, perGB, g, fits, active, picked, s
                  + perWl + queued + (hasGoal ? ttftVsGoal(speed) : `${commas(speed.prompt)} ${say("new tokens to read", "new prompt tokens")}`) + `<br>estimate ${fmtTime(speed.ttft).join(" ")}${extrapBadge(g)}`,
                  slowWait ? "warn" : ""))
     + (speed ? keepCell(speed) : "") + (active && fits ? decodeCell(active, !!systemOf(g)) : "")
-    + (speed && active && fits && allStreams() ? roomCell(active) : "");
+    + (speed && active && fits && allStreams() ? roomCell(active) : "") + (speed && active && fits && active.t ? pagesCell(active) : "");
 }
 
 
@@ -4596,8 +4637,9 @@ function renderWorked(d){
   const hiT = ttftHigh(t);
   const ttftRows = [
     ...(x.imgs ? [row("images", `${x.imgs} × ${commas(imgEach())} tokens (${imgAnySize(m) ? "any size" : imgRes().res}) = ${commas(x.imgs*imgEach())} prompt tokens, new on every request`)] : []),
+    ...(x.pages ? [row("pages", `${commas(x.pages)} × ${commas(pageTok())} tokens (${[pageImg() ? `${commas(pageImg())} as an image of ${docQ().res}` : "", docTxt() ? `${commas(DOC_TEXT)} of text` : ""].filter(Boolean).join(" + ")}) = ${commas(x.pages*pageTok())} prompt tokens, new on every request`)] : []),
     ...(x.vgroups ? [row("video", `${x.w.vwin} s at ${x.w.vfps} frames a second = ${commas(x.vgroups)} ${m.vis.video.group>1 ? `groups of ${m.vis.video.group} frames` : "frames"} × ${commas(vidEach())} tokens = ${commas(x.vgroups*vidEach())} prompt tokens, new in every window`)] : []),
-    ...(x.enc ? [row("encoding them", `2 × ${num(m.vis.enc)}B encoder × ${commas(Math.round((x.imgs*encFlops(m) + x.vgroups*vidFlops(m))/(2*m.vis.enc*1e9)))} patches ÷ (${commas(g.flops)} TFLOPS × ${CAL.mfuPrefill} reached${w.eff!==1 ? ` × ${w.eff} ROCm` : ""}) = ${ms(x.enc)} on one GPU; modeled, no benchmark here sends images or video`)] : []),
+    ...(x.enc ? [row("encoding them", `2 × ${num(m.vis.enc)}B encoder × ${commas(Math.round((x.imgs*encFlops(m) + x.vgroups*vidFlops(m) + x.pages*docFlops(m))/(2*m.vis.enc*1e9)))} patches ÷ (${commas(g.flops)} TFLOPS × ${CAL.mfuPrefill} reached${w.eff!==1 ? ` × ${w.eff} ROCm` : ""}) = ${ms(x.enc)} on one GPU; modeled, no benchmark here sends images or video`)] : []),
     row("new prompt", `${commas(x.prompt)} of ${commas(pp.P)} tokens${pp.P > x.prompt ? " (the rest cached)" : ""}, in ${x.chunks} piece${x.chunks===1 ? "" : "s"} of up to ${commas(S.chunk)}${many ? ` · ${names[x.i]}, the slowest` : ""}`),
     row("per prompt token", `(2 × ${num(w.paramsActive/1e9)}B active + ${num(x.attnPerTok/1e9)}G attention) FLOPs ÷ (${commas(Math.round(g.flops*w.p))} TFLOPS × ${CAL.mfuPrefill} reached${w.eff!==1 ? ` × ${w.eff} ROCm` : ""}${d.tpw>1 ? ` × ${d.tpw} GPUs` : ""}) = ${num(x.secTok*1e6)} µs`),
     row("reading it", readExpr),
@@ -4734,13 +4776,13 @@ const SIZERS = {
         ask:"What do you want to run?", presets:["chat", "rag", "agent", "summary", "custom"],
         page:"index.html", other:"Sizing images or video? Vision estimator →"},
   vis: {title:"Vision Inference Estimator", sub:"The HPE server and GPUs for models that read images and watch cameras for events.",
-        ask:"What should the model look at?", presets:["vision", "stream", "custom"], model:"nemo35-super-vl", workload:"stream",
+        ask:"What should the model look at?", presets:["vision", "docs", "stream", "custom"], model:"nemo35-super-vl", workload:"stream",
         page:"vision.html", other:"Sizing text only? LLM estimator →"},
 };
 const OTHER_SIZER = PAGE_SIZER==="vis" ? "llm" : "vis";
 const pageUrl = k => { try { return new URL(SIZERS[k].page, location.href.split("#")[0]).href; } catch(e) { return SIZERS[k].page; } };
-const visSpec = spec => ["vision", "stream"].includes(spec.workload) || spec.img > 0 || spec.vwin > 0
-  || (spec.extra || []).some(w=> ["vision", "stream"].includes(w.workload) || w.img > 0 || w.vwin > 0);
+const visSpec = spec => ["vision", "docs", "stream"].includes(spec.workload) || spec.img > 0 || spec.vwin > 0 || spec.dpages > 0
+  || (spec.extra || []).some(w=> ["vision", "docs", "stream"].includes(w.workload) || w.img > 0 || w.vwin > 0 || w.dpages > 0);
 /* what a model starts as in sizer k: the page's defaults, or the vision sizer's own model and workload */
 function freshSpec(k = S.sizer){
   const z = SIZERS[k];
@@ -5125,7 +5167,7 @@ function showPrompt(){                   // everything that shows the lengths
   if(document.activeElement!==thinkNum) thinkNum.value = S.think ? S.thinking : S.thinkTok;
   const trimmed = S.wantPrompt > stops[stops.length-1] || S.wantReply > S.reply || S.thinking < (S.think ? S.thinkTok : 0);
   const pp = promptParts();
-  syncImg(); syncVid();
+  syncImg(); syncVid(); syncDoc();
   $('workloadHint').textContent = WORKLOADS[S.workload].desc
     + (trimmed ? ` Trimmed to this model's ${fmtCtx(activeModel().ctx)} context.` : "")
     + imgHint(S)
@@ -5143,6 +5185,46 @@ function syncImg(){
   imgResSel.disabled = imgAnySize(m);
   imgResSel.title = imgAnySize(m) ? `${m.n} resizes every image to the same number of tokens` : "";
 }
+/* The Reading documents panel: shown while the first workload reads documents. Changing these keeps the workload. */
+const dpagesNum=$('dpagesNum'), docModeSel=$('docMode'), docQSel=$('docQ');
+docModeSel.innerHTML = Object.entries(DOC_MODES).map(([k, n])=> `<option value="${k}">${n}</option>`).join("");
+docQSel.innerHTML = DOC_Q.map(r=> `<option value="${r.id}">${r.n} (${r.res})</option>`).join("");
+function syncDoc(){
+  const on = docOn(S), m = activeModel();
+  $('docWrap').hidden = !on;
+  if(!on) return;
+  document.querySelector('label[for=usersNum]').textContent = "Documents at once";
+  $('imgRow').hidden = $('imgResRow').hidden = true;      // the pages are its images
+  if(document.activeElement!==dpagesNum) dpagesNum.value = S.dpages;
+  docModeSel.value = m.vis ? S.docMode : "txt"; docModeSel.disabled = !m.vis;
+  $('docQBox').hidden = !docImg();
+  docQSel.value = docQ().id;
+  $('docHint').textContent = docHint(S).trim();
+}
+/* what the model makes of a page that is larger than it takes */
+function pageNote(m){
+  const r = m.vis?.rule, q = docQ(); if(!r || !docImg()) return "";
+  if(r.t==="fixed" || r.t==="budget") return ` ${m.n} gives every image the same number of tokens whatever its size, so small print may not survive.`;
+  if(r.t!=="grid") return "";
+  const [nw] = gridOf(q.w, q.h, r.px, {maxSide:r.maxSide, cap:r.maxTok, min:r.minTok, rowInCap:r.rowInCap}), full = Math.ceil(q.w/r.px);
+  return nw < full ? ` ${m.n} scales each page down to about ${Math.round(100*nw/full)}% of its width to fit its limit on an image, so small print may not survive.` : "";
+}
+/* what a workload's documents come to, in a sentence or two */
+function docHint(w){
+  if(!(w.dpages > 0) || S.sizer!=="vis") return "";
+  const m = activeModel(), n = docPages(w), img = pageImg();
+  if(!n) return " A page doesn't fit this model's context.";
+  const parts = [img ? `${commas(img)} tokens as an image` : "", docTxt() ? `${commas(DOC_TEXT)} of text` : ""].filter(Boolean).join(" + ");
+  return ` On ${m.n} a page is ${parts}${img && docTxt() ? `, ${commas(pageTok())} in all` : ""}, so a ${commas(w.dpages)}-page document is ${commas(w.dpages*pageTok())} tokens, read in full every time.`
+    + (n < w.dpages ? ` That is more than its ${fmtCtx(m.ctx)} context holds: ${commas(n)} pages go in each request, and a document takes ${commas(docReqs(w))} requests.` : "")
+    + pageNote(m)
+    + (docTxt() ? ` Text is counted at ${commas(DOC_TEXT)} tokens a page, a full page of print.` : "")
+    + " Turning the files into pages (parsing, rendering or OCR) runs on CPUs and is not sized.";
+}
+dpagesNum.addEventListener('input', ()=>{ const n = Math.round(+dpagesNum.value); if(dpagesNum.value==="" || !(n>=1)) return; S.dpages = Math.min(n, DOC_MAX); setLengths(); render(); });
+dpagesNum.addEventListener('change', ()=>{ dpagesNum.value = S.dpages; });
+docModeSel.addEventListener('change', ()=>{ S.docMode = docModeSel.value; setLengths(); render(); });
+docQSel.addEventListener('change', ()=>{ S.docQ = docQSel.value; setLengths(); render(); });
 /* what a workload's images come to, for the hint under it */
 function imgHint(w){
   if(!(w.img > 0)) return "";
@@ -5175,6 +5257,13 @@ const camSel = $('camSel');
 camSel.innerHTML = CAM.map(r=> `<option value="${r.id}">${r.n}, ${CAM_FPS} fps</option>`).join("");
 camSel.addEventListener('change', ()=>{ S.cam = camSel.value; render(); });
 vidResSel.innerHTML = VID_RES.map(r=> `<option value="${r.id}">${r.n}, ${r.w} × ${r.h}</option>`).join("");
+/* Pages a minute: what the workloads that read documents get through, at the users they have */
+function pagesCell(d){
+  const xs = d.t.per.filter(x=> x.pages); if(!xs.length) return "";
+  const k = 60*copiesBusy(d), pages = k*xs.reduce((s, x)=> s + x.rate*x.pages, 0), docs = k*xs.reduce((s, x)=> s + x.rate/docReqs(x.w), 0);
+  const n = xs.reduce((s, x)=> s + x.users, 0)*copiesBusy(d);
+  return statCell("pages", "Pages a minute", commas(Math.round(pages)), "", `${docs >= 10 ? commas(Math.round(docs)) : +docs.toFixed(1)} document${docs===1 ? "" : "s"} a minute<br>with ${commas(Math.round(n))} in progress at once`);
+}
 /* Room for, in the GPU view, where every workload is cameras: the most this setup watches within the goal */
 function roomCell(d){
   const c = capacityFor(d), all = allUsers();
@@ -5244,7 +5333,7 @@ function resetThink(){ S.think = thinkDefault(); syncThink(); }   // a newly pic
 function presetWorkload(key){            // a preset sets both lengths and how prompts are read
   S.workload = key;
   const w = WORKLOADS[key];
-  if(key!=="custom"){ S.wantPrompt = w.prompt; S.wantReply = w.reply; S.chunk = S.chunkBase = w.chunk; S.shared = w.shared; S.fresh = w.fresh; S.img = w.img||0; S.vfps = w.vfps||0; S.vwin = w.vwin||0; S.vstride = w.vstride||0; }
+  if(key!=="custom"){ S.wantPrompt = w.prompt; S.wantReply = w.reply; S.chunk = S.chunkBase = w.chunk; S.shared = w.shared; S.fresh = w.fresh; S.img = w.img||0; S.dpages = w.dpages||0; S.vfps = w.vfps||0; S.vwin = w.vwin||0; S.vstride = w.vstride||0; }
   fitLengths();
 }
 function applyWorkload(key){ presetWorkload(key); workloadSel.value = key; showSeg('chunk', S.chunk); showLengths(); }
@@ -5407,7 +5496,7 @@ const MIX_WANT = {prompt:"wantPrompt", reply:"wantReply"};
 function presetInto(w, key){
   const p = WORKLOADS[key];
   w.workload = key;
-  if(key!=="custom") Object.assign(w, {wantPrompt:p.prompt, wantReply:p.reply, shared:p.shared, fresh:p.fresh, img:p.img||0, vfps:p.vfps||0, vwin:p.vwin||0, vstride:p.vstride||0});
+  if(key!=="custom") Object.assign(w, {wantPrompt:p.prompt, wantReply:p.reply, shared:p.shared, fresh:p.fresh, img:p.img||0, dpages:p.dpages||0, vfps:p.vfps||0, vwin:p.vwin||0, vstride:p.vstride||0});
   return w;
 }
 function renderMix(){                    // rebuild the rows: after adding or removing one, or opening a link
@@ -5439,7 +5528,7 @@ function syncMix(){                      // state → the rows' fields and the n
   $('mixHint').textContent = `${all} concurrent users in all: ${groups().map((w, i)=> `${commas(w.users)} ${names[i]}`).join(" + ")}. `
     + `They share the same copies of the model: memory adds up across them, and because one decode step serves the whole batch, everyone streams at the same speed. Each workload has its own first-token time.`
     + (S.extra.some(w=> w.prompt < w.wantPrompt || w.reply < w.wantReply) ? ` Lengths trimmed to this model's ${fmtCtx(activeModel().ctx)} context.` : "")
-    + S.extra.map((w, i)=> (imgHint(w) + vidHint(w)) && ` ${names[i+1]}:${imgHint(w)}${vidHint(w)}`).filter(Boolean).join("")
+    + S.extra.map((w, i)=> (imgHint(w) + vidHint(w) + docHint(w)) && ` ${names[i+1]}:${imgHint(w)}${vidHint(w)}${docHint(w)}`).filter(Boolean).join("")
     + (S.workload!=="rag" && S.extra.some(w=> w.workload==="rag") ? ` ${WORKLOADS.rag.brief}` : "");
 }
 mixRows.addEventListener('input', e=>{
@@ -5587,7 +5676,7 @@ let DL = null;   // claude.ai's downloads capability, when this page runs there
 /* The address holds only what differs from the defaults: the version first, then the page's settings and
    each model's. Model 1's keys are as they have always been; model k's are the same keys with k appended
    (m2, u2…). KEY_ORDER keeps a one-model link exactly as earlier versions wrote it. */
-const KEY_ORDER = ["v","m","c","u","w","p","r","cb","x","th","tv","wq","g","kv","tp","pp","ck","ov","pc","sv","nd","mm","vw","hs","cf","sh","fr","im","ip","vr","vn","vs","vp","vc","sz","b","tf","tx","e"];   // tx: technical wording · e: the model the controls show, when not the first
+const KEY_ORDER = ["v","m","c","u","w","p","r","cb","x","th","tv","wq","g","kv","tp","pp","ck","ov","pc","sv","nd","mm","vw","hs","cf","sh","fr","im","ip","vr","vn","vs","vp","vc","dp","dm","dq","sz","b","tf","tx","e"];   // tx: technical wording · e: the model the controls show, when not the first
 function stateToHash(){
   saveSpec();
   const out = [["v", VERSION]];               // the estimator the link was made with, first so it reads at a glance
@@ -5632,6 +5721,9 @@ function specToParams(spec){
     if(S.vwin && (S.workload==="custom" || S.vfps!==ws.vfps || S.vwin!==ws.vwin || S.vstride!==ws.vstride)) p.push(["vr", S.vfps], ["vn", S.vwin], ["vs", S.vstride]);
     if(m.vis?.video && S.vwin > 0 && camRes().id!==CAM_DEF) p.push(["vc", camRes().id]);   // what the cameras send
     if(m.vis?.video && vidRes().id!==VID_DEF) p.push(["vp", vidRes().id]);      // its frames' resolution
+    if(S.dpages && (S.workload==="custom" || S.dpages!==WORKLOADS.docs.dpages)) p.push(["dp", S.dpages]);   // documents: pages each, how they are read and rendered, where not the defaults
+    if(S.dpages && S.docMode!=="img") p.push(["dm", S.docMode]);
+    if(S.dpages && docQ().id!==DOC_Q_DEF) p.push(["dq", docQ().id]);
     if(trafficInUse()){ const t = S.trafficApplied; p.push(["tf", [t.people, t.req, t.hours, t.peak].join("_")]); }
     return p;
   });
@@ -5686,6 +5778,9 @@ function parseSpec(get, base){
     S.vidRes = resOf(VID_RES, get("vp"), VID_DEF).id;
     S.cam = resOf(CAM, get("vc"), CAM_DEF).id;
     presetWorkload(w);
+    S.docMode = own(DOC_MODES, get("dm")) ? get("dm") : "img";
+    S.docQ = resOf(DOC_Q, get("dq"), DOC_Q_DEF).id;
+    if(w==="custom" || S.dpages){ const dp = Math.round(+get("dp")); if(dp >= 1) S.dpages = Math.min(DOC_MAX, dp); else if(w==="custom") S.dpages = 0; }   // a link's own pages, on Custom or on Read documents
     if(w==="custom" || S.vwin){                // a link's own video settings, on Custom or on a Video stream
       const sec = (k, d) => Math.min(3600, Math.max(1, Math.round(+get(k)) || d)), on = w!=="custom" || +get("vn") >= 1;
       Object.assign(S, on ? {vfps: VID_FPS.includes(+get("vr")) ? +get("vr") : S.vfps || 2, vwin: sec("vn", S.vwin || 10), vstride: sec("vs", S.vstride || 10)} : {vfps:0, vwin:0, vstride:0});
@@ -5889,7 +5984,7 @@ function buildSummary(){
   const dec = fits ? decodeInfo(a, !!systemOf(a.g)) : null;   // the video feeds' decode, as the page's tile
   if(dec) stats.push(["Video decode", dec.v, dec.sub.replace(/<br>/g, "; ")]);
   const fromTraffic = tf ? ` · estimated from ${commas(tf.people)} people × ${tf.req} requests a day over ${tf.hours} hours, busiest hour ${tf.peak}× the average` : "";
-  const lengths = w => `${commas(w.prompt)}-token prompts${imgsOf(w) ? ` with ${imgsOf(w)} image${imgsOf(w)===1 ? "" : "s"} at ${imgRes().res} (${commas(imgTok(w))} more tokens)` : ""}${vidGroups(w) ? ` with ${w.vwin} s of video every ${w.vstride} s, ${w.vfps} frames a second at ${vidRes().n} (${commas(vidTok(w))} more tokens)` : ""}, ${commas(w.reply)}-token replies`
+  const lengths = w => `${commas(w.prompt)}-token prompts${imgsOf(w) ? ` with ${imgsOf(w)} image${imgsOf(w)===1 ? "" : "s"} at ${imgRes().res} (${commas(imgTok(w))} more tokens)` : ""}${docPages(w) ? ` with ${commas(w.dpages)}-page documents read ${DOC_MODES[docImg() ? S.docMode : "txt"].toLowerCase()}${docImg() ? ` at ${docQ().n.split(": ")[1]}` : ""}${docReqs(w) > 1 ? `, ${commas(docPages(w))} pages a request` : ""} (${commas(docTok(w))} more tokens)` : ""}${vidGroups(w) ? ` with ${w.vwin} s of video every ${w.vstride} s, ${w.vfps} frames a second at ${vidRes().n} (${commas(vidTok(w))} more tokens)` : ""}, ${commas(w.reply)}-token replies`
                  + (S.thinking ? `, ${commas(S.thinking)} thinking tokens per reply, ${S.seeThink ? "shown" : "not shown"} to users` : "")
                  + (promptParts(w).fresh < promptParts(w).P ? ` (${commas(promptParts(w).fresh)} new per request, the rest cached)` : "");
   const inputs = [
@@ -6086,6 +6181,8 @@ if(!TOP && window.claude && typeof window.claude.use==="function")
 /* ---------------- tooltips ---------------- */
 const TIPS = {
   decode:"A camera's feed is decoded before any frame is sampled from it, and with H.264 or HEVC that means every frame the camera sends: cameras × 30 frames a second at the camera's resolution. The tile says where it runs, and the server is sized for it. On the GPUs: their hardware decoders (NVDEC), where NVIDIA lists them for the board, at NVIDIA's indicative rate per decoder (771 frames a second of 1080p on H200, 903 on L4, 1,872 on B200), planned to 70% of it. On the CPUs: software decode at an assumed 240 frames a second of 1080p per core, and those cores are added to the server's CPUs, in steps of 8. Ingest server: the cores would take a server past 256 in all, or it is a whole 8-GPU system whose CPUs aren't sized here, so decode goes on a separate server of about the cores shown. Decoding on the GPUs needs the serving stack to use NVDEC (NVIDIA Dynamo does; plain vLLM decodes on the CPU), and decoded frames take some GPU memory that isn't counted.",
+  docs:"A model never reads a file. Software in front of it turns each page into an image (rendered, as if printed), into text (parsed out of the file, or by OCR), or into both, and the request carries those. As images: each page costs what an image of that size does on the model, and tables, stamps, handwriting and layout are kept; scans have nothing else to offer. As text: 700 tokens a page, a full page of print (an assumption: real pages run from about 200 to 1,500), far cheaper but the layout is lost. As both: the two added, as the hosted assistants generally do. Page quality is the size a page is rendered at, a letter page at so many dots an inch; a model with a low limit on an image scales the page down, which the line under the inputs says. A document that outgrows the context is split into requests of as many pages as fit. Pages are read in full on every request. Each concurrent user is one document in progress. Parsing, rendering and OCR run on CPUs and are not sized.",
+  pages:"Pages read each minute by the workloads that read documents, at the number in progress at once: requests finished a second × the pages in each × 60. It follows from the first token and the reply's length, so shorter answers raise it. A document split over several requests counts once it is all read.",
   keepsUp:"Each camera sends a window, its last few seconds of video, on its own clock. It keeps up when a window is answered (first token, then the reply at the speed per user) before the next one arrives. Judged at the cautious end of both estimates, as the speed goal is: first token at its slow end, speed at its low end. Yes = it does even then; Barely = it does on the estimate but not at the cautious end; No = windows arrive faster than they are answered, so the camera falls behind and skips to the newest window.",
   video:"Check every is how soon an event is noticed: at worst that long plus the time to answer. Look back is the longest event one look can hold, since the model remembers nothing between checks. Detail is how many frames a second are kept and how large. A live feed is cut into windows: every so many seconds each camera sends the last window of video, sampled at the frame rate, with a question. The model turns the frames into prompt tokens, which are read in full for every window, since a sliding window breaks the prompt cache. A camera sends its next window on its own clock, so requests arrive at cameras ÷ seconds between windows, and with a speed goal set each window must be answered before the next arrives, at the cautious end of the estimate. Memory and the decode batch are sized as if every camera had a window in flight at once. Frames are counted at the video resolution picked; decoding the feeds is sized apart (the Video decode tile), and the encoder's time is modeled, not fitted to a benchmark.",
   img:"Images sent with each request, on a model that takes them. The vision encoder turns each image into prompt tokens (the count follows the model's own processor and the image size), so they fill context and KV cache like text and are read before the first reply, after the encoder's own pass. They count as new on every request. Pick what the image is (a screenshot, a scanned page, a photo) and it is counted at that resolution; audio and CPU-side decoding and resizing are not sized. The encoder's time is modeled, not fitted to a benchmark.",
@@ -6157,6 +6254,7 @@ const TIPS = {
 const TIPS_PLAIN = {
   decode:"Each camera sends compressed video, and it has to be unpacked before the model can look at any frame: all 30 frames a second from every camera, not only the few the model reads. This says where that work can run: on the graphics cards' built-in video decoders, on the server's processors, or on a separate server when it is too much for either. Processors are added to the server when the work lands on them.",
   keepsUp:"Whether the answer about one piece of video comes back before the next piece arrives. Yes means it does with room to spare. Barely means it probably does, but too closely to count on. No means video arrives faster than it can be answered, so the system falls further and further behind.",
+  docs:"A model can't open a file. Software in front of it turns each page into a picture, into plain text, or into both. Pictures keep tables, stamps and handwriting but cost more to read; text is cheap but loses the layout; scans can only go in as pictures. Page quality is how sharp the picture of a page is: raise it for small print. Each concurrent user is one document being read.",
   video:"A live video feed is sent to the model a piece at a time: every few seconds, the last few seconds of video and a question. More seconds, more frames a second or bigger frames all mean more for the model to read each time. With a speed goal set, the page checks that each piece is answered before the next one arrives. Each camera is one feed. Check every sets how soon you hear of an event; Look back sets the longest event one look can catch.",
   img:"How many pictures come with each request, and what kind they are (a screenshot, a scanned page, a photo). The model turns each picture into tokens, as if it were extra text in the prompt, so pictures take memory and add to the wait for a first reply. Bigger pictures usually mean more tokens. Video and audio are not covered.",
   srvDisk: srvDiskPlain(null),
