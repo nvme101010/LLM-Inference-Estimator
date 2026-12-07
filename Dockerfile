@@ -1,6 +1,7 @@
 # syntax=docker/dockerfile:1
 
-# The estimator is one static HTML file, so the image is nginx and that file.
+# The estimator is two static HTML files (index.html for text, vision.html for images and
+# video), so the image is nginx and those files.
 # nginx-unprivileged runs as the non-root "nginx" user (uid 101) and listens on 8080,
 # with its pid file and caches under /tmp, so the container can run with a read-only
 # root filesystem (see compose.yaml).
@@ -12,7 +13,7 @@ FROM nginxinc/nginx-unprivileged:1.27-alpine
 RUN sed -i 's/^worker_processes .*/worker_processes  2;/' /etc/nginx/nginx.conf
 
 COPY nginx.conf /etc/nginx/conf.d/default.conf
-COPY index.html /usr/share/nginx/html/index.html
+COPY index.html vision.html /usr/share/nginx/html/
 
 EXPOSE 8080
 

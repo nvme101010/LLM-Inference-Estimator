@@ -8,7 +8,7 @@
 //   --index  sweeps another copy of the page instead of this one
 //   --quick  one scenario in seven
 //   --out    also writes every scenario's result here, as JSON
-// Three invariants are also checked on this page alone, whatever the base says:
+// Four invariants are also checked on this page alone, whatever the base says:
 //   1. a configuration listed as not holding the model holds no layout for even one user, so "Won't hold it"
 //      never hides a server whose caches merely can't take everyone;
 //   2. a board the GPU view sizes (deploymentFor, in the HPE server it picks with hostFor) is held by that server's
@@ -16,6 +16,9 @@
 //      every user's cache was listed as not holding it until 1.8.0 was fixed; the GPU view said "serves N".)
 //   3. when the GPU view suggests what the Servers view recommends (the same board, cards, layout and copies),
 //      it names the same server. (Until 1.10.1 it named each board's default server, the first that sells it.)
+//   4. a configuration's answer takes several servers only when no one server meets the goal for everyone (short of
+//      a copy split over PCIe),
+//      every server but the last is full, and the servers' GPUs add up to the answer's.
 // Exits 1 when anything differs or an invariant fails.
 
 import { execFileSync } from "node:child_process";
@@ -33,7 +36,7 @@ const git = (...a) => execFileSync("git", a, { cwd: ROOT, encoding: "utf8", maxB
 
 /* what a comparison looks at on one configuration: whether it holds the model, its best layout and how
    that does; figures to 6 significant digits, so only a real change shows */
-const layout = d => `${d.gpus} × ${d.L.pp > 1 ? (d.L.tp > 1 ? `TP${d.L.tp}×PP${d.L.pp}` : `PP${d.L.pp}`) : `TP${d.L.tp}`}`;
+const layout = d => `${d.nodes ? `${d.nodes} servers, ` : ""}${d.gpus} × ${d.L.pp > 1 ? (d.L.tp > 1 ? `TP${d.L.tp}×PP${d.L.pp}` : `PP${d.L.pp}`) : `TP${d.L.tp}`}`;
 const record = c => !c.fits ? {fits:false, usable:f6(c.usable)}
   : {layout:layout(c.best), reps:c.best.reps, ok:c.ok, meets:c.best.meets, partial:!!c.best.partial, served:c.best.served,
      room:c.best.room, memRoom:c.best.memRoom, perGB:f6(c.best.perGB), perUser:f6(c.best.t.perUser), ttft:f6(c.best.t.ttft), options:c.opts.length};
@@ -60,8 +63,17 @@ function sweep(path, invariants){
       if(c && !c.fits) fails.push(`${k}: the GPU view holds ${g.n} on ${d.gpus} GPUs (${d.partial ? `serves ${d.served}` : "everyone"}), but ${c.id} is listed as not holding the model`);
     }
     const s = P.suggestDeployment(new Map(P.boardsInPlay().map(g=> [g.n, P.deploymentFor(g)]))), r = A.rec && A.rec.best;
-    if(s && r && s.g.n===r.g.n && s.gpus===r.gpus && s.tp===r.L.n && s.pp===r.pp && s.reps===r.reps && s.g.host && s.g.host.id!==A.rec.sv.id)
+    if(s && r && s.g.n===r.g.n && s.gpus===r.gpus && (s.nodes || 1)===(r.nodes || 1) && s.tp===r.L.n && s.pp===r.pp && s.reps===r.reps && s.g.host && s.g.host.id!==A.rec.sv.id)
       fails.push(`${k}: the GPU view suggests ${s.gpus} × ${s.g.n} in ${s.g.host.id}, but the Servers view recommends the same in ${A.rec.sv.id}`);
+    /* 4. an answer on several servers is taken only when no one server of the configuration meets the goal for everyone
+       (short of splitting a copy over PCIe, which the recommendation avoids first), every server but the last is full,
+       and the servers' GPUs add up */
+    for(const c of cfgs) if(c.fits && c.best.nodes){
+      const d = c.best, full = d.sizes[0];
+      if(c.ok && c.opts.some(o=> !o.nodes && o.meets && !o.partial && (!o.nr || d.nr))) fails.push(`${k}: ${c.id} takes ${d.nodes} servers, but one meets the goal for everyone`);
+      if(d.sizes.length!==d.nodes || d.nodes > P.S.nodes || d.sizes.some((n, j)=> j < d.nodes - 1 ? n!==full : n > full) || d.sizes.reduce((s, n)=> s + n, 0)!==d.gpus)
+        fails.push(`${k}: ${c.id} on servers of ${d.sizes.join(" + ")} for ${d.gpus} GPUs`);
+    }
   }
   return {version: P.VERSION, out, fails};
 }
@@ -90,7 +102,7 @@ const diffs = both.flatMap(k=>{
 console.log(`Sized ${fmt(both.length)} scenarios on every server: this page (${cur.version}) against ${ref} (${base.version}), in ${Math.round((Date.now() - t0)/1000)} s.`);
 cur.fails.slice(0, 20).forEach(f=> console.log("FAIL", f));
 if(cur.fails.length) console.log(`${fmt(cur.fails.length)} invariant ${cur.fails.length===1 ? "failure" : "failures"}.`);
-else console.log("All three invariants hold: every server listed as not holding the model holds no layout for one user, every board the GPU view holds is held by its server here, and the GPU view names the server recommended here when it suggests the same.");
+else console.log("All four invariants hold: every server listed as not holding the model holds no layout for one user, every board the GPU view holds is held by its server here, the GPU view names the server recommended here when it suggests the same, and an answer takes several servers only when one won't do, all but the last full.");
 if(!diffs.length){ console.log("No differences."); process.exit(cur.fails.length ? 1 : 0); }
 
 const tally = xs => Object.entries(xs.reduce((t, x)=> (t[x] = (t[x] || 0) + 1, t), {})).sort((a, b)=> b[1] - a[1]);

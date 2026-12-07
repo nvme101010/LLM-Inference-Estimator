@@ -50,10 +50,11 @@ export function setUp(P, {m, workload, users, goal, srv, v}){
   S.extra  = added ? [fitExtra({...preset(P, added), users}, m, S.thinking)] : [];
 }
 
-/* what a comparison looks at: a board's layout, fit, speed and first token, and the server around it.
+/* what a comparison looks at: a board's layout, fit, speed and first token, the servers it takes when more than one,
+   and the server around it.
    Figures to 6 significant digits, so only a real change shows. */
 export const f6 = x => +x.toPrecision(6);
 export const record = d => !d.fits ? {fits:false, tp:d.tp, perGB:f6(d.perGB)}
   : {gpus:d.gpus, tp:d.tp, reps:d.reps, meets:d.meets, partial:!!d.partial, served:d.served, need:d.need,
-     perGB:f6(d.perGB), perUser:f6(d.t.perUser), ttft:f6(d.t.ttft)};
+     perGB:f6(d.perGB), perUser:f6(d.t.perUser), ttft:f6(d.t.ttft), ...(d.nodes ? {nodes:d.nodes} : {})};
 export const server = s => s.fixed ? {fixed:true, n:s.n} : {n:s.n, cores:s.cores, ram:s.ram, disk:f6(s.diskGB), kvOff:f6(s.kvOffGB)};
