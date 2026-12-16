@@ -13,6 +13,22 @@ A single-page tool for estimating what LLM inference needs. Pick a model, the nu
 
 It covers 40+ popular open models (Qwen, Gemma, Llama, DeepSeek, gpt-oss, GLM, Kimi, Mistral and others) on NVIDIA L4, H200 NVL, HGX H200, HGX B200, HGX B300, RTX PRO 4500/6000 Blackwell, and AMD MI350P and MI355X.
 
+## Agents
+
+`agents.html` is the Agent Inference Estimator, for agents that work through a task in steps. Each step is one request: the whole context so far goes in, a tool call comes out, the tool runs, and its result is added for the next step.
+
+It asks for the **agent runs at once** (sub-agents count as runs), the **starting context**, the **steps per run**, what each step **reads** from its tool and **writes**, the **tool time per step**, the context a run is **compacted at** (blank for the model's limit) and the minutes **a run** is given. From those:
+
+- **A run's context grows** from its start by what each step reads and writes. A step's prompt is taken at the run's average context, of which only the tool's result is new; the rest is cached. With prompt caching off, every step reads its whole context again.
+- **Memory holds every run in progress.** They are at different points, so each is counted at the average plus two standard errors of the mean for the runs on a copy, and never above the longest: one run alone is counted at its longest, many at close to the average.
+- **A run waiting on its tool holds memory but takes no part in the engine's steps**, so the batch is the share of runs in the model at once.
+- **Compaction:** at the limit the model writes a summary, taken as 4,000 tokens, and the run carries on from its start plus that.
+- **The goal is the time a whole run takes**, tools included, judged at the cautious end of the estimate. The page adds **Time per run** and **Runs an hour**.
+
+Each of these is asked as a question a customer can answer (how long is a task, what do its tools hand back, how fast are its tools, how soon must a task finish, when is its history trimmed), with a list of typical cases and the figure each stands for; **Enter a number** in any list takes a measured one. The cases and the three presets (coding, research, support or ops) are round figures of the page's own, not measurements.
+
+Measured figures come from traces of a few typical tasks (LangSmith, Langfuse, OpenTelemetry, or the agent framework's logs): steps are the model calls in one task; what a step reads is the growth in input tokens from one call to the next, less what the model wrote; tool time is the gap between one call ending and the next starting; runs at once are the users at the busiest moment times the agents each starts, sub-agents included. Not modeled: KV cache moved off the GPUs while a tool runs, and agents that call several models. One agent workload per model. Links carry the runs as `an` (steps), `aa` (read per step), `at` (tool seconds), `al` (compact at) and `am` (minutes), with `sz=agt`.
+
 ## Sizing profiles
 
 **Size for** sets how much spare capacity the recommendation carries, on both pages.
@@ -89,9 +105,9 @@ Separately, one copy of a model is split across 1, 2, 4 or 8 GPUs. Serving engin
 
 **Thinking models:** the Thinking switch under Reply length sets how many tokens a model thinks before answering. **Users see the thinking** says which wait the speed goal is judged on. On (the default), the UI streams the thinking, so it's the first token. Off, users wait for the answer, so the tile becomes **Answer starts** and the goal's limit applies to that: within 15 s for Fast, 30 s for Smooth chat and 60 s for Readable, limits of the estimator's own, since a first reply in 1 to 5 s is out of reach once thousands of thinking tokens come first.
 
-**Two pages.** `index.html` is the LLM Inference Estimator, for text (chat, RAG, agents, summaries). `vision.html` is the Vision Inference Estimator, for images and video: it lists only the models that take images, offers the Image understanding, Read documents and Watch cameras workloads, and starts on Nemotron 3.5 Super VL watching video streams. The text page never counts images or video. Each page links to the other, and a link opened on the wrong page (a vision link on `index.html`, or a text link on `vision.html`) moves to the right one with its settings; vision links carry `sz=vis`.
+**Three pages.** `agents.html` is the Agent Inference Estimator, for multi-step agents (see Agents). `index.html` is the LLM Inference Estimator, for text (chat, RAG, single agent steps, summaries). `vision.html` is the Vision Inference Estimator, for images and video: it lists only the models that take images, offers the Image understanding, Read documents and Watch cameras workloads, and starts on Nemotron 3.5 Super VL watching video streams. The text page never counts images or video. Each page links to the other, and a link opened on the wrong page (a vision link on `index.html`, or a text link on `vision.html`) moves to the right one with its settings; vision links carry `sz=vis`.
 
-`vision.html` is `index.html` with two lines changed (which sizer it is, and its title), so both stay self-contained and the engine exists once. After any change to `index.html`, run `node validation/vision-page.mjs` to rewrite it; `--check` fails if it is out of date, and the Container workflow runs that check.
+`vision.html` and `agents.html` are each `index.html` with two lines changed (which sizer it is, and its title), so all three stay self-contained and the engine exists once. After any change to `index.html`, run `node validation/vision-page.mjs` to rewrite it; `--check` fails if it is out of date, and the Container workflow runs that check.
 
 **Images (vision-language models):** 27 of the models take images, and say so under the model picker: the Qwen3.5, 3.6 and 3.8 models, Qwen3-VL and Qwen2.5-VL, Gemma 3 and 4, Llama 4 Scout, Muse Spark Open, the current Mistral models, Nemotron 3.5 Super VL and Bolt, DeepSeek V4.1 Flash, GLM-5.3 Flash, Kimi K3 and MiniMax-M3 and M3.1 Flash. On those, **Images per request** appears under Reply length, and once there is an image, **Each image is a** asks what it is, and the **Image understanding** workload starts at one image with 1K of text. Each added workload has its own image count.
 
@@ -145,7 +161,7 @@ NVIDIA's guide also covers network cards, remote management and TPM; the page le
 
 ## Use it
 
-Open `index.html` in a browser for text, or `vision.html` for images and video. Each is one self-contained file that needs no server.
+Open `index.html` in a browser for text, `vision.html` for images and video, or `agents.html` for multi-step agents. Each is one self-contained file that needs no server.
 
 ## Run it in a container
 
@@ -175,7 +191,7 @@ docker run --rm -p 8080:8080 --read-only --tmpfs /tmp ghcr.io/nvme101010/llm-inf
 [`deploy/k8s`](deploy/k8s) holds a Deployment (2 replicas, non-root, read-only root filesystem, no capabilities, readiness and liveness probes on `/healthz`, 10m CPU and 16 Mi memory requested), a Service on port 80, a PodDisruptionBudget, and an optional Ingress. Apply it from the repository or straight from GitHub:
 
 ```bash
-kubectl apply -k "https://github.com/nvme101010/LLM-Inference-Estimator//deploy/k8s?ref=v1.15.0"
+kubectl apply -k "https://github.com/nvme101010/LLM-Inference-Estimator//deploy/k8s?ref=v1.16.0"
 ```
 
 Then port-forward to try it (`kubectl port-forward svc/llm-inference-estimator 8080:80`) or set the host in `ingress.yaml` and add it to the kustomization. The image runs two nginx workers regardless of node size, so the 32 Mi limit holds everywhere.
