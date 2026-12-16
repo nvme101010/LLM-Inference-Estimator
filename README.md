@@ -13,11 +13,21 @@ A single-page tool for estimating what LLM inference needs. Pick a model, the nu
 
 It covers 40+ popular open models (Qwen, Gemma, Llama, DeepSeek, gpt-oss, GLM, Kimi, Mistral and others) on NVIDIA L4, H200 NVL, HGX H200, HGX B200, HGX B300, RTX PRO 4500/6000 Blackwell, and AMD MI350P and MI355X.
 
+## Sizing profiles
+
+**Size for** sets how much spare capacity the recommendation carries, on both pages.
+
+- **Minimum** (the default): the least GPU memory that meets the goal for the users entered, with nothing spare.
+- **Recommended**: the copies of the model are counted for more users than entered: **Headroom** in Advanced settings, 30% unless changed, rounded up to a whole user. The speeds shown are at the users entered, and the headroom shows as room left.
+- **Enterprise HA**: the same load, plus one server of the same build more than it takes (N+1), within **Nodes**. A copy never spans servers, so with any one server down the rest still carry the sized load within the goal. Speeds are shown with every server up. When Nodes leaves no room for the spare server, the page says so.
+
+Not covered: a failed GPU inside a server takes down the copy using it; power, network, storage and a second site are not sized; the headroom is one figure, not a model of bursts, and it stacks with the peak multiplier in Estimate from daily traffic. With several models each takes the headroom and no spare server is added, since the models share servers. Links carry the profile (`pf`) and the headroom (`hd`).
+
 ## Nodes
 
 Each server (node) holds up to 8 GPUs. When one server of a board can't serve every user, the model runs on more servers of the same build, up to **Nodes** in Advanced settings (URL key `nd`; 8 by default, and 1 sizes a single node as before 1.13.0): every server but the last full, the last at the smallest size the board comes in. Each server runs whole copies of the model, as several models' copies already share servers. A copy never spans servers, so each runs as fast as on one server and the speed figures need nothing new; the servers need only the network that brings requests in, with a load balancer spreading users over the copies. A second server is taken only when one can't do the job, then a third, and so on: the suggestion is the board that does it on the fewest servers, then with the least GPU memory, so every answer one server gives is unchanged. Llama 3.1 405B for 128 chat users at the default goal takes 2 × HGX B200, where one served 87 of them. If the most servers Nodes allows can't serve every user, the row says how many they do serve.
 
-For production, plan at least one more node (or replica) than this, so the service keeps running if one fails or is being updated.
+For production, plan at least one more node (or replica) than this, so the service keeps running if one fails or is being updated. **Enterprise HA**, under Size for, sizes that server (see Sizing profiles).
 
 GPU counts round up to what can be bought. H200 NVL servers take 1, 2, 4 or 8 cards, but an NVLink bridge joins at most 4 of them, so one copy of a model spans at most 4 and 8 cards run two copies. **Pipeline across bridge groups** in Advanced settings (off by default) lets one copy span both groups as two pipeline stages, tensor-parallel within each and handing activations between them over PCIe (vLLM's `--tensor-parallel-size 4 --pipeline-parallel-size 2`): that fits a model or a KV cache that one group can't hold, at about one group's speed per user, since each stage still reads all of its weights for every token; two copies of 4 are still preferred when they fit. Pipelined figures are modeled, not yet fitted to a benchmark. The HGX H200, HGX B200 and HGX B300 are sold only as 8-GPU systems, with all 8 GPUs joined through NVSwitch. So is the AMD MI355X, but with no switch: each GPU has one Infinity Fabric link to each of the other 7, so a copy split across 2 or 4 of them uses only the links among them and pays more per layer than on an HGX. RTX PRO 4500 servers hold up to 5 cards (the limit on HPE servers).
 
@@ -165,7 +175,7 @@ docker run --rm -p 8080:8080 --read-only --tmpfs /tmp ghcr.io/nvme101010/llm-inf
 [`deploy/k8s`](deploy/k8s) holds a Deployment (2 replicas, non-root, read-only root filesystem, no capabilities, readiness and liveness probes on `/healthz`, 10m CPU and 16 Mi memory requested), a Service on port 80, a PodDisruptionBudget, and an optional Ingress. Apply it from the repository or straight from GitHub:
 
 ```bash
-kubectl apply -k "https://github.com/nvme101010/LLM-Inference-Estimator//deploy/k8s?ref=v1.14.0"
+kubectl apply -k "https://github.com/nvme101010/LLM-Inference-Estimator//deploy/k8s?ref=v1.15.0"
 ```
 
 Then port-forward to try it (`kubectl port-forward svc/llm-inference-estimator 8080:80`) or set the host in `ingress.yaml` and add it to the kustomization. The image runs two nginx workers regardless of node size, so the 32 Mi limit holds everywhere.
