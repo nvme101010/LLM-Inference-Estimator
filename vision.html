@@ -56,7 +56,7 @@
   .wrap{max-width:1120px; margin:0 auto; padding:28px 22px 64px}
 
   /* ---- header ---- */
-  header.top{display:flex; align-items:flex-end; justify-content:space-between; gap:18px; flex-wrap:wrap; margin-bottom:22px}
+  header.top{display:flex; align-items:center; justify-content:space-between; gap:14px 18px; flex-wrap:wrap; margin-bottom:22px}
   .brand{display:flex; align-items:center; gap:13px; flex:1 1 320px; min-width:0}   /* a long subtitle wraps instead of pushing the controls down */
   .logo{height:30px; width:auto; flex:none; color:var(--ink); display:block}   /* HPE logo: black parts follow the theme, the green stays #03A883 */
   h1{font-size:21px; font-weight:700; margin:0; letter-spacing:-.01em}
@@ -64,8 +64,16 @@
   .theme-btn{border:1px solid var(--line-2); background:var(--panel); color:var(--ink-2); border-radius:9px; padding:8px 13px; font:inherit; font-size:13px; cursor:pointer; display:flex; align-items:center; gap:7px}
   .theme-btn:hover{border-color:var(--accent)}
   .top-actions{display:flex; align-items:center; gap:10px; flex-wrap:wrap}
-  .otherpage{font-size:12.5px; color:var(--accent); text-decoration:none; border:1px solid var(--line-2); background:var(--panel); border-radius:9px; padding:8px 11px; white-space:nowrap}
-  .otherpage:hover, .otherpage:focus-visible{text-decoration:underline}
+  /* the three estimators, as tabs under the title: the page you are on is marked, the other two are links */
+  .pages{flex:1 0 100%; display:flex; gap:4px; border-bottom:1px solid var(--line-2)}
+  .pages a{display:flex; align-items:baseline; gap:8px; padding:9px 14px 10px; margin-bottom:-1px; border-bottom:2px solid transparent; border-radius:8px 8px 0 0; color:var(--ink-2); text-decoration:none; white-space:nowrap}
+  .pages a b{font-size:14px; font-weight:600}
+  .pages a span{font-size:12px; color:var(--muted)}
+  .pages a:hover{background:var(--panel); color:var(--ink)}
+  .pages a:focus-visible{outline:2px solid var(--accent); outline-offset:-2px}
+  .pages a[aria-current=page]{color:var(--ink); border-bottom-color:var(--accent)}
+  .pages a[aria-current=page] b{color:var(--accent)}
+  @media (max-width:640px){ .pages a{flex:1 1 0; flex-direction:column; align-items:flex-start; gap:1px; padding:8px 10px 9px; min-width:0} .pages a span{white-space:normal; font-size:11px} }
   .unit-toggle{display:flex; align-items:center; gap:3px; border:1px solid var(--line-2); background:var(--panel); border-radius:9px; padding:3px 3px 3px 11px}
   .unit-toggle .unit-lbl{display:inline-flex; align-items:center; font-size:12.5px; color:var(--ink-2); margin-right:5px}
   .unit-toggle button{border:none; background:none; color:var(--ink-2); font-family:"IBM Plex Mono",monospace; font-size:12px; font-weight:500; padding:5px 10px; border-radius:6px; cursor:pointer}
@@ -223,8 +231,10 @@
   .vid-row label.fld{margin-bottom:3px; font-size:11px}
   .vid-row label.fld small{display:block; font-weight:400; font-size:11px; color:var(--muted)}
   .doc-row{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .run-row{grid-template-columns:repeat(auto-fit,minmax(128px,1fr))}
+  .run-row{grid-template-columns:repeat(auto-fit,minmax(270px,1fr))}
+  .run-row input[type=number]{margin-top:6px}
   @media (max-width:760px){ .vid-row{grid-template-columns:repeat(2,minmax(0,1fr))} }
+  @media (max-width:760px){ .vid-row.run-row{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))} }   /* the questions need a full line each on a phone */
   @media (max-width:760px){
     .mix-row{grid-template-columns:repeat(3,minmax(0,1fr)); padding-bottom:10px; border-bottom:1px solid var(--line)}
     .mix-row > div:first-child{grid-column:span 3}
@@ -601,8 +611,6 @@
       </div>
     </div>
     <div class="top-actions">
-      <a class="otherpage" id="otherPage" href="vision.html"></a>
-      <a class="otherpage" id="otherPage2" href="agents.html"></a>
       <div class="unit-toggle" id="memUnit" role="group" aria-label="Memory units">
         <span class="unit-lbl">Memory in <span class="i" data-tip="units" tabindex="0">i</span></span>
         <button type="button" data-unit="GB" aria-pressed="true">GB</button>
@@ -610,6 +618,7 @@
       </div>
       <button class="theme-btn" id="themeBtn" aria-label="Toggle color theme">◐ Theme</button>
     </div>
+    <nav class="pages" id="pageNav" aria-label="Estimators"></nav>
   </header>
 
   <main class="stack">
@@ -725,11 +734,11 @@
       <div id="runWrap" class="mix" hidden>
         <div class="mix-head">Agent runs <span class="i" data-tip="run" tabindex="0">i</span></div>
         <div class="vid-row run-row">
-          <div><label class="fld" for="stepsNum">Steps per run<small>model calls in one task</small></label><input type="number" id="stepsNum" min="1" max="2000" step="1" value="40" inputmode="numeric"></div>
-          <div><label class="fld" for="aaddNum">Read per step<small>tokens a tool returns</small></label><input type="number" id="aaddNum" min="0" max="200000" step="100" value="3000" inputmode="numeric"></div>
-          <div><label class="fld" for="atoolNum">Tool time per step<small>seconds, between calls</small></label><input type="number" id="atoolNum" min="0" max="3600" step="0.5" value="5" inputmode="decimal"></div>
-          <div><label class="fld" for="alimitNum">Compact at<small>tokens · blank = the model's limit</small></label><input type="number" id="alimitNum" min="0" max="2000000" step="1000" placeholder="model limit" inputmode="numeric"></div>
-          <div><label class="fld" for="aminNum">A run within<small>minutes, tools included</small></label><input type="number" id="aminNum" min="0.5" max="1440" step="0.5" value="10" inputmode="decimal"></div>
+          <div><label class="fld" for="stepsSel">How long is a task?<small>steps: one per tool the agent uses</small></label><select id="stepsSel"></select><input type="number" id="stepsNum" min="1" max="2000" step="1" value="40" inputmode="numeric" aria-label="Steps in a task" hidden></div>
+          <div><label class="fld" for="aaddSel">What do its tools hand back?<small>read by the model on every step</small></label><select id="aaddSel"></select><input type="number" id="aaddNum" min="0" max="200000" step="100" value="3000" inputmode="numeric" aria-label="Tokens a tool returns" hidden></div>
+          <div><label class="fld" for="atoolSel">How fast are its tools?<small>the wait between one step and the next</small></label><select id="atoolSel"></select><input type="number" id="atoolNum" min="0" max="3600" step="0.5" value="5" inputmode="decimal" aria-label="Seconds a tool takes" hidden></div>
+          <div><label class="fld" for="aminSel">How soon must a task finish?<small>start to end, tools included</small></label><select id="aminSel"></select><input type="number" id="aminNum" min="0.5" max="1440" step="0.5" value="10" inputmode="decimal" aria-label="Minutes a task is given" hidden></div>
+          <div><label class="fld" for="alimitSel">When is its history trimmed?<small>a setting of the agent framework</small></label><select id="alimitSel"></select><input type="number" id="alimitNum" min="0" max="2000000" step="1000" inputmode="numeric" aria-label="Tokens of history kept" hidden></div>
         </div>
         <div class="hint" id="runHint"></div>
       </div>
@@ -4943,16 +4952,16 @@ const goalShort = () => allRuns() ? (S.goal==="any" ? "no goal" : `a run within 
 const SIZERS = {
   llm: {title:"LLM Inference Estimator", sub:"The HPE server and GPUs your models and users need. Each model runs within one server.",
         ask:"What do you want to run?", presets:["chat", "rag", "agent", "summary", "custom"],
-        page:"index.html", link:"Chat and RAG: LLM estimator →"},
+        page:"index.html", tab:"LLM", tabSub:"Chat, RAG and summaries"},
   vis: {title:"Vision Inference Estimator", sub:"The HPE server and GPUs for models that read images and watch cameras for events.",
         ask:"What should the model look at?", presets:["vision", "docs", "stream", "custom"], model:"nemo35-super-vl", workload:"stream",
-        page:"vision.html", link:"Images and video: Vision estimator →"},
+        page:"vision.html", tab:"Vision", tabSub:"Images, documents and cameras"},
   agt: {title:"Agent Inference Estimator", sub:"The HPE server and GPUs for agents that work through long tasks a step at a time.",
         ask:"What do the agents do?", presets:["runs", "research", "ops", "custom"], model:"devstral2", workload:"runs",
-        page:"agents.html", link:"Multi-step agents: Agent estimator →"},
+        page:"agents.html", tab:"Agents", tabSub:"Long multi-step tasks"},
 };
 const agtSpec = spec => RUN_KEYS.includes(spec.workload) || spec.steps > 0 || (spec.extra || []).some(w=> RUN_KEYS.includes(w.workload) || w.steps > 0);
-const OTHER_SIZERS = Object.keys(SIZERS).filter(k=> k!==PAGE_SIZER);
+
 const pageUrl = k => { try { return new URL(SIZERS[k].page, location.href.split("#")[0]).href; } catch(e) { return SIZERS[k].page; } };
 const visSpec = spec => ["vision", "docs", "stream"].includes(spec.workload) || spec.img > 0 || spec.vwin > 0 || spec.dpages > 0
   || (spec.extra || []).some(w=> ["vision", "docs", "stream"].includes(w.workload) || w.img > 0 || w.vwin > 0 || w.dpages > 0);
@@ -4971,7 +4980,7 @@ function freshSpec(k = S.sizer){
 /* the title, the models and the workloads of this page's sizer */
 function showSizer(){
   const z = SIZERS[S.sizer], vis = S.sizer==="vis";
-  [$('otherPage'), $('otherPage2')].forEach((a, i)=> { a.textContent = SIZERS[OTHER_SIZERS[i]].link; a.href = pageUrl(OTHER_SIZERS[i]); });
+  $('pageNav').innerHTML = Object.entries(SIZERS).map(([k, x])=> `<a href="${esc(pageUrl(k))}"${k===S.sizer ? ` aria-current="page"` : ""}><b>${x.tab}</b><span>${x.tabSub}</span></a>`).join("");
   $('pageTitle').textContent = z.title; $('pageSub').textContent = z.sub; $('askTitle').textContent = z.ask;
   document.title = "HPE " + z.title;
   for(const o of modelSel.options){ const m = findModel(o.value); o.hidden = o.disabled = vis && !(m && m.vis); }
@@ -5409,8 +5418,7 @@ function syncRun(){
   document.querySelector('label[for=replyNum]').textContent = on ? "Written per step" : "Reply length";
   if(!on) return;
   document.querySelector('label[for=usersNum]').textContent = "Agent runs at once";
-  const put = (el, v) => { if(document.activeElement!==el) el.value = v; };
-  put(stepsNum, S.steps); put(aaddNum, S.aadd); put(atoolNum, S.atool); put(alimitNum, S.alimit || ""); put(aminNum, S.amin);
+  RUN_FIELDS.forEach(showRunField);
   $('runHint').textContent = runHint(S).trim();
 }
 /* what a workload's runs come to, in a sentence or two */
@@ -5421,17 +5429,44 @@ function runHint(w){
     + (a.over ? ` That is more than ${w.alimit > 0 && w.alimit < m.ctx - S.thinking - w.reply ? `the ${k(a.L)} it is compacted at` : `${m.n}'s ${fmtCtx(m.ctx)} context`} leaves room for, even compacted: the steps past it are counted at the limit, and a real run would fail there.`
        : a.comp ? ` It reaches the ${k(a.L)} limit and is compacted ${a.comp===1 ? "once" : `${commas(a.comp)} times`}: each time the model writes a summary, taken as ${commas(RUN_SUM)} tokens, and carries on from the start plus that.` : "")
     + (S.cache ? ` Each step reads about ${commas(Math.round(a.fresh))} new tokens; the rest is already cached.` : ` With prompt caching off, every step reads its whole context again.`)
-    + ` Memory holds every run in progress, each waiting on its tool for ${w.atool} s a step without loading the GPUs. Count sub-agents as runs of their own.`
+    + ` Memory holds every run in progress, each waiting on its tool for ${w.atool} s a step without loading the GPUs. Count sub-agents as runs of their own. The choices above are round figures; the customer's agent traces give the real ones (see the i).`
     + (S.goal!=="any" && a.N*w.atool >= w.amin*60 ? ` The tools alone take ${mins(a.N*w.atool)} of the ${mins(w.amin*60)} a run is given, so no hardware meets that: give a run longer, or enter fewer steps or faster tools.` : "");
 }
-const runField = (el, key, lo, hi, round) => {
-  el.addEventListener('input', ()=>{ const n = round ? Math.round(+el.value) : +el.value;
-    if(key==="alimit" && el.value===""){ S.alimit = 0; setLengths(); updateGoalHint(); render(); return; }
-    if(el.value==="" || !(n >= lo)) return; S[key] = Math.min(n, hi); setLengths(); updateGoalHint(); render(); });
-  el.addEventListener('change', ()=>{ el.value = key==="alimit" && !S.alimit ? "" : S[key]; });
-};
-runField(stepsNum, "steps", 1, RUN_STEPS_MAX, true); runField(aaddNum, "aadd", 0, RUN_ADD_MAX, true); runField(atoolNum, "atool", 0, 3600, false);
-runField(alimitNum, "alimit", 1024, 2000000, true); runField(aminNum, "amin", 0.5, 1440, false);
+/* Each question is asked in words a customer can answer, as a list of typical cases with the figure each stands
+   for; "Enter a number" takes a measured one. The cases are the page's own round figures, not measurements. */
+const RUN_FIELDS = [
+  {key:"steps", sel:$('stepsSel'), num:stepsNum, lo:1, hi:RUN_STEPS_MAX, round:true, unit:v=> `${commas(v)} steps`, exact:"Enter the steps…", levels:[
+    [5, "Quick lookup"], [12, "Short task (ticket, form)"], [25, "Research question"], [40, "Working session (bug fix)"],
+    [100, "Long task (feature, report)"], [300, "Hours of work"]]},
+  {key:"aadd", sel:$('aaddSel'), num:aaddNum, lo:0, hi:RUN_ADD_MAX, round:true, unit:v=> `${commas(v)} tokens`, exact:"Enter the tokens…", levels:[
+    [500, "Short answers (API results)"], [1500, "Snippets (search, logs)"], [3000, "Files, command output"],
+    [6000, "Whole pages, documents"], [20000, "Large files"]]},
+  {key:"atool", sel:$('atoolSel'), num:atoolNum, lo:0, hi:3600, round:false, unit:v=> `${v} s`, exact:"Enter the seconds…", levels:[
+    [0.5, "Instant (lookups, APIs)"], [2, "Quick (search, file reads)"], [5, "Moderate (shell commands)"], [8, "Web page fetches"],
+    [30, "Slow (builds, tests)"], [120, "Very slow (long jobs)"]]},
+  {key:"amin", sel:$('aminSel'), num:aminNum, lo:0.5, hi:1440, round:false, unit:v=> v >= 60 ? `${+(v/60).toFixed(1)} h` : `${v} min`, exact:"Enter the minutes…", levels:[
+    [1, "Someone is watching"], [3, "Customer on the line"], [10, "Checks back shortly"], [30, "Background, same hour"], [120, "Overnight or batch"]]},
+  {key:"alimit", sel:$('alimitSel'), num:alimitNum, lo:1024, hi:2000000, round:true, unit:v=> v ? `${commas(v)} tokens` : "", exact:"Enter the tokens…", levels:[
+    [0, "At the model's own limit"], [32000, "Kept short"], [100000, "Medium"], [200000, "Long"]]},
+];
+const RUN_EXACT = new Set();                // the questions answered with a number of the user's own
+function showRunField(f){
+  const v = S[f.key], known = f.levels.some(([n])=> n===v), exact = RUN_EXACT.has(f.key) || !known;
+  f.sel.value = exact ? "x" : String(v);
+  f.num.hidden = !exact;
+  if(document.activeElement!==f.num) f.num.value = f.key==="alimit" && !v ? "" : v;
+}
+for(const f of RUN_FIELDS){
+  f.sel.innerHTML = f.levels.map(([n, t])=> `<option value="${n}">${t}${f.unit(n) ? ` · ${f.unit(n)}` : ""}</option>`).join("") + `<option value="x">${f.exact}</option>`;
+  const set = v => { S[f.key] = v; setLengths(); updateGoalHint(); render(); };
+  f.sel.addEventListener('change', ()=>{
+    if(f.sel.value==="x"){ RUN_EXACT.add(f.key); showRunField(f); f.num.focus(); f.num.select(); return; }
+    RUN_EXACT.delete(f.key); set(+f.sel.value);
+  });
+  f.num.addEventListener('input', ()=>{ const n = f.round ? Math.round(+f.num.value) : +f.num.value;
+    if(f.num.value==="" || !(n >= f.lo)) return; set(Math.min(n, f.hi)); });
+  f.num.addEventListener('change', ()=>{ f.num.value = f.key==="alimit" && !S.alimit ? "" : S[f.key]; });
+}
 /* what a workload's images come to, for the hint under it */
 function imgHint(w){
   if(!(w.img > 0)) return "";
@@ -5549,6 +5584,7 @@ function syncThink(){
 const thinkDefault = () => ["always", "default"].includes(thinksOf(activeModel()));
 function resetThink(){ S.think = thinkDefault(); syncThink(); }   // a newly picked model starts at its own default
 function presetWorkload(key){            // a preset sets both lengths and how prompts are read
+  RUN_EXACT.clear();                       // and its figures are listed cases again, not numbers of the user's own
   S.workload = key;
   const w = WORKLOADS[key];
   if(key!=="custom"){ S.wantPrompt = w.prompt; S.wantReply = w.reply; S.chunk = S.chunkBase = w.chunk; S.shared = w.shared; S.fresh = w.fresh; S.img = w.img||0; S.steps = w.steps||0; S.aadd = w.aadd||0; S.atool = w.atool||0; S.alimit = 0; S.amin = w.amin||10; S.dpages = w.dpages||0; S.vfps = w.vfps||0; S.vwin = w.vwin||0; S.vstride = w.vstride||0; }
@@ -6434,7 +6470,7 @@ if(!TOP && window.claude && typeof window.claude.use==="function")
 /* ---------------- tooltips ---------------- */
 const TIPS = {
   decode:"A camera's feed is decoded before any frame is sampled from it, and with H.264 or HEVC that means every frame the camera sends: cameras × 30 frames a second at the camera's resolution. The tile says where it runs, and the server is sized for it. On the GPUs: their hardware decoders (NVDEC), where NVIDIA lists them for the board, at NVIDIA's indicative rate per decoder (771 frames a second of 1080p on H200, 903 on L4, 1,872 on B200), planned to 70% of it. On the CPUs: software decode at an assumed 240 frames a second of 1080p per core, and those cores are added to the server's CPUs, in steps of 8. Ingest server: the cores would take a server past 256 in all, or it is a whole 8-GPU system whose CPUs aren't sized here, so decode goes on a separate server of about the cores shown. Decoding on the GPUs needs the serving stack to use NVDEC (NVIDIA Dynamo does; plain vLLM decodes on the CPU), and decoded frames take some GPU memory that isn't counted.",
-  run:"An agent works through a task in steps. Each step is one request: the whole context so far goes in, a tool call or part of the answer comes out, the tool runs, and its result is added for the next step. Starting context is the system prompt, the tool definitions and the task; every step adds what the tool returned (Read per step) and what the model wrote (Written per step; thinking is not kept). A step's prompt is taken at the run's average context, of which only the new part is read: the tool result, plus the start once a run. Memory holds every run in progress; they are at different points, so each is counted at the average plus two standard errors for the runs on a copy, never above the longest. Between steps a run waits on its tool: it keeps its cache but takes no part in the engine's steps, so the batch is the share of runs in the model at once. At the limit (Compact at, or what the model's context leaves) the model writes a summary, taken as 4,000 tokens, and the run carries on from the start plus that; the summary is then read as new. With prompt caching off, every step reads its whole context again, as a framework that rewrites its history forces. Not modeled: KV cache moved off the GPUs while a tool runs, and agents that call several models.",
+  run:"<b>Measured figures</b> come from traces of typical tasks (LangSmith, Langfuse, OpenTelemetry, the framework's logs): steps = model calls in a task; read per step = the growth in input tokens from one call to the next, less what the model wrote; tool time = the gap between a call ending and the next starting; the longest context = the last call's input tokens; runs at once = users at peak × the agents each starts, sub-agents included. The listed cases are the page's own round figures.<br><br>An agent works through a task in steps. Each step is one request: the whole context so far goes in, a tool call or part of the answer comes out, the tool runs, and its result is added for the next step. Starting context is the system prompt, the tool definitions and the task; every step adds what the tool returned (Read per step) and what the model wrote (Written per step; thinking is not kept). A step's prompt is taken at the run's average context, of which only the new part is read: the tool result, plus the start once a run. Memory holds every run in progress; they are at different points, so each is counted at the average plus two standard errors for the runs on a copy, never above the longest. Between steps a run waits on its tool: it keeps its cache but takes no part in the engine's steps, so the batch is the share of runs in the model at once. At the limit (Compact at, or what the model's context leaves) the model writes a summary, taken as 4,000 tokens, and the run carries on from the start plus that; the summary is then read as new. With prompt caching off, every step reads its whole context again, as a framework that rewrites its history forces. Not modeled: KV cache moved off the GPUs while a tool runs, and agents that call several models.",
   runTime:"How long one run takes: its steps × (a step's time in the model + its time in tools). A step in the model is the wait for the first token plus the thinking and the text written, at the speed per run. The goal is judged at the cautious end of the estimate. Tool time is yours to enter and no hardware changes it.",
   runsHour:"Runs finished each hour with this many in progress at once: steps finished a second ÷ the steps in a run × 3,600. The share of runs in the model at once is what loads the GPUs; the rest are waiting on tools and hold only memory.",
   docs:"A model never reads a file. Software in front of it turns each page into an image (rendered, as if printed), into text (parsed out of the file, or by OCR), or into both, and the request carries those. As images: each page costs what an image of that size does on the model, and tables, stamps, handwriting and layout are kept; scans have nothing else to offer. As text: 700 tokens a page, a full page of print (an assumption: real pages run from about 200 to 1,500), far cheaper but the layout is lost. As both: the two added, as the hosted assistants generally do. Page quality is the size a page is rendered at, a letter page at so many dots an inch; a model with a low limit on an image scales the page down, which the line under the inputs says. A document that outgrows the context is split into requests of as many pages as fit. Pages are read in full on every request. Each concurrent user is one document in progress. Parsing, rendering and OCR run on CPUs and are not sized.",
@@ -6512,7 +6548,7 @@ const TIPS = {
 const TIPS_PLAIN = {
   decode:"Each camera sends compressed video, and it has to be unpacked before the model can look at any frame: all 30 frames a second from every camera, not only the few the model reads. This says where that work can run: on the graphics cards' built-in video decoders, on the server's processors, or on a separate server when it is too much for either. Processors are added to the server when the work lands on them.",
   keepsUp:"Whether the answer about one piece of video comes back before the next piece arrives. Yes means it does with room to spare. Barely means it probably does, but too closely to count on. No means video arrives faster than it can be answered, so the system falls further and further behind.",
-  run:"An agent does a task in steps: it reads everything so far, decides what to do, uses a tool, reads the result, and repeats. So the text it carries grows with every step. Enter how many steps a typical task takes, how much each tool result adds, and how long the tools take. The page works out how big a run gets, how much memory all the runs in progress need, and how long a whole run takes. Count every agent working at the same moment, sub-agents included.",
+  run:"<b>Where real figures come from.</b> Ask for traces of a few typical tasks (LangSmith, Langfuse, OpenTelemetry, or the framework's own logs). Steps = the model calls in one task. What tools hand back = how much the input grows from one call to the next. Tool speed = the gap between one call ending and the next starting. How big a run gets = the input tokens of its last call. Agents at once = people using it at the busiest moment × the agents each one starts, sub-agents included.<br><br>An agent does a task in steps: it reads everything so far, decides what to do, uses a tool, reads the result, and repeats. So the text it carries grows with every step. Enter how many steps a typical task takes, how much each tool result adds, and how long the tools take. The page works out how big a run gets, how much memory all the runs in progress need, and how long a whole run takes. Count every agent working at the same moment, sub-agents included.",
   runTime:"How long one whole task takes: the model's time on every step plus the time spent in tools. More or faster GPUs shorten the model's part only.",
   runsHour:"How many whole tasks finish in an hour with this many agents working at once.",
   docs:"A model can't open a file. Software in front of it turns each page into a picture, into plain text, or into both. Pictures keep tables, stamps and handwriting but cost more to read; text is cheap but loses the layout; scans can only go in as pictures. Page quality is how sharp the picture of a page is: raise it for small print. Each concurrent user is one document being read.",

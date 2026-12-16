@@ -25,7 +25,9 @@ It asks for the **agent runs at once** (sub-agents count as runs), the **startin
 - **Compaction:** at the limit the model writes a summary, taken as 4,000 tokens, and the run carries on from its start plus that.
 - **The goal is the time a whole run takes**, tools included, judged at the cautious end of the estimate. The page adds **Time per run** and **Runs an hour**.
 
-The three presets (coding, research, support or ops) are starting points of the page's own, not measurements: enter the steps, tool output and tool time of real runs. Not modeled: KV cache moved off the GPUs while a tool runs, and agents that call several models. One agent workload per model. Links carry the runs as `an` (steps), `aa` (read per step), `at` (tool seconds), `al` (compact at) and `am` (minutes), with `sz=agt`.
+Each of these is asked as a question a customer can answer (how long is a task, what do its tools hand back, how fast are its tools, how soon must a task finish, when is its history trimmed), with a list of typical cases and the figure each stands for; **Enter a number** in any list takes a measured one. The cases and the three presets (coding, research, support or ops) are round figures of the page's own, not measurements.
+
+Measured figures come from traces of a few typical tasks (LangSmith, Langfuse, OpenTelemetry, or the agent framework's logs): steps are the model calls in one task; what a step reads is the growth in input tokens from one call to the next, less what the model wrote; tool time is the gap between one call ending and the next starting; runs at once are the users at the busiest moment times the agents each starts, sub-agents included. Not modeled: KV cache moved off the GPUs while a tool runs, and agents that call several models. One agent workload per model. Links carry the runs as `an` (steps), `aa` (read per step), `at` (tool seconds), `al` (compact at) and `am` (minutes), with `sz=agt`.
 
 ## Sizing profiles
 
