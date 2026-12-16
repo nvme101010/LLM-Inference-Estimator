@@ -223,6 +223,7 @@
   .vid-row label.fld{margin-bottom:3px; font-size:11px}
   .vid-row label.fld small{display:block; font-weight:400; font-size:11px; color:var(--muted)}
   .doc-row{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .run-row{grid-template-columns:repeat(auto-fit,minmax(128px,1fr))}
   @media (max-width:760px){ .vid-row{grid-template-columns:repeat(2,minmax(0,1fr))} }
   @media (max-width:760px){
     .mix-row{grid-template-columns:repeat(3,minmax(0,1fr)); padding-bottom:10px; border-bottom:1px solid var(--line)}
@@ -601,6 +602,7 @@
     </div>
     <div class="top-actions">
       <a class="otherpage" id="otherPage" href="vision.html"></a>
+      <a class="otherpage" id="otherPage2" href="agents.html"></a>
       <div class="unit-toggle" id="memUnit" role="group" aria-label="Memory units">
         <span class="unit-lbl">Memory in <span class="i" data-tip="units" tabindex="0">i</span></span>
         <button type="button" data-unit="GB" aria-pressed="true">GB</button>
@@ -644,6 +646,9 @@
             <option value="vision">Image understanding</option>
             <option value="docs">Read documents</option>
             <option value="stream">Watch cameras</option>
+            <option value="runs">Coding agent run</option>
+            <option value="research">Research agent run</option>
+            <option value="ops">Support or ops agent run</option>
             <option value="custom">Custom lengths</option>
           </select>
           <div class="hint" id="workloadHint"></div>
@@ -716,6 +721,17 @@
             <div class="val"><input type="checkbox" id="seeOn" class="switch" role="switch" aria-labelledby="seeLbl" checked></div>
           </div>
         </div>
+      </div>
+      <div id="runWrap" class="mix" hidden>
+        <div class="mix-head">Agent runs <span class="i" data-tip="run" tabindex="0">i</span></div>
+        <div class="vid-row run-row">
+          <div><label class="fld" for="stepsNum">Steps per run<small>model calls in one task</small></label><input type="number" id="stepsNum" min="1" max="2000" step="1" value="40" inputmode="numeric"></div>
+          <div><label class="fld" for="aaddNum">Read per step<small>tokens a tool returns</small></label><input type="number" id="aaddNum" min="0" max="200000" step="100" value="3000" inputmode="numeric"></div>
+          <div><label class="fld" for="atoolNum">Tool time per step<small>seconds, between calls</small></label><input type="number" id="atoolNum" min="0" max="3600" step="0.5" value="5" inputmode="decimal"></div>
+          <div><label class="fld" for="alimitNum">Compact at<small>tokens · blank = the model's limit</small></label><input type="number" id="alimitNum" min="0" max="2000000" step="1000" placeholder="model limit" inputmode="numeric"></div>
+          <div><label class="fld" for="aminNum">A run within<small>minutes, tools included</small></label><input type="number" id="aminNum" min="0.5" max="1440" step="0.5" value="10" inputmode="decimal"></div>
+        </div>
+        <div class="hint" id="runHint"></div>
       </div>
       <div id="docWrap" class="mix" hidden>
         <div class="mix-head">Reading documents <span class="i" data-tip="docs" tabindex="0">i</span></div>
@@ -1009,6 +1025,7 @@
           </div>
           <div class="mgroup">
             <p class="mhead">Sizing</p>
+            <details class="mitem"><summary>Agent runs</summary><div class="mtext"><p>On the Agent Inference Estimator a workload is agent runs: tasks worked through in steps, each step one request that carries everything so far. A run's context starts at its starting context and grows every step by what the tool returned and what the model wrote. A step's prompt is taken at the run's average context, of which only the new part is read (the tool's result, plus the start once a run); the rest is cached. Memory holds every run in progress, each counted at the average context plus two standard errors of the mean for the runs on a copy, never above the longest. Between steps a run waits on its tool: it keeps its cache but takes no part in the engine's steps, so the batch is the share of runs in the model at once, found together with the speed. At the limit (<b>Compact at</b>, or what the model's context leaves) the model writes a summary, taken as 4,000 tokens, and the run carries on from its start plus that. The goal is the time a whole run takes: steps × (the model's time on a step + the tool's), at the cautious end of the estimate.</p><p>The presets are starting points of the page's own, not measurements. Not modeled: KV cache moved off the GPUs while a tool runs, and agents that call several models. No benchmark here runs agents, so these figures rest on the same step model as chat.</p></div></details>
             <details class="mitem"><summary>Sizing profiles</summary><div class="mtext"><p><b>Size for</b> sets how much spare capacity the recommendation carries. <b>Minimum</b> is the least GPU memory that meets the goal for the users entered, as the page always sized. <b>Recommended</b> counts the copies of the model for more users than entered (<b>Headroom</b> in Advanced settings, 30% by default, rounded up to a whole user), so the goal is still met at that load; the speeds shown are at the users entered, and the headroom shows as room left. <b>Enterprise HA</b> sizes the same load and adds one more server of the same build than it takes (N+1), within Nodes: a copy never spans servers, so with any one server down the rest still carry the sized load within the goal. The speeds shown are with every server up.</p><p>Not covered: a failed GPU inside a server takes down the copy using it; power, network, storage and a second site are not sized; the headroom is one figure, not a model of bursts, and it stacks with the peak multiplier in Estimate from daily traffic. With several models each one takes the headroom, and no spare server is added, since the models share servers.</p></div></details>
             <details class="mitem"><summary>Nodes</summary><div class="mtext"><p>Each server (node) holds up to 8 GPUs. When one server of a board can't serve every user, the model runs on more servers of the same build, up to <b>Nodes</b> in Advanced settings (8 by default; 1 sizes a single node, as before 1.13.0): every server but the last full, the last at the smallest size the board comes in. Each server runs whole copies of the model. A copy never spans servers, so each runs as fast as on one server, and the servers need only the network that brings requests in, with a load balancer spreading users over the copies. A second server is taken only when one can't do the job, then a third, and so on: the suggestion is the board that does it on the fewest servers, then with the least GPU memory. If even that many servers can't serve every user, the row says how many they do serve. With several models, their copies share servers (see Several models). One copy spread over several servers, and NVL rack-scale systems, are not covered. For production, plan at least one more node (or replica) than this, so the service keeps running if one fails or is being updated.</p></div></details>
             <details class="mitem"><summary>Suggestion and capacity</summary><div class="mtext"><p>Every board is tried at 1, 2, 4 and 8 GPUs per copy (splitting a copy only across NVLink boards), with as many copies as the node's 8 GPUs allow. The suggestion is the node that serves every user within the speed goal at the cautious end of the estimate (speed per user at the low end of its likely range, first token at the slow end), with the least GPU memory in total (on any one board, the fewest GPUs). If no node serves everyone within the goal, it is the full node that serves the most users. GPU counts round up to what can be bought: H200 NVL servers take 1, 2, 4 or 8 cards, so 3 rounds up to 4 and 5 to 7 round up to 8; but an NVLink bridge joins at most 4 of them, so one copy of a model spans at most 4, and 8 cards run two copies (unless Pipeline across bridge groups is on: then one copy may span all 8 as two pipeline stages, and 8 is also tried).</p><p>The HGX H200, HGX B200 and HGX B300 ship only as 8-GPU systems, with all 8 GPUs joined through NVSwitch. RTX PRO 4500 servers hold any number of cards up to 5 (HPE's limit); because of the split rule above, one copy of a model uses at most 4 of them, and the fifth can run another copy. Spare GPUs run extra copies of the model. <b>Room for</b> (<b>Handles up to</b> in the summary) is the most users the node holds at the current prompt and reply lengths while fitting in memory and, with a goal, still reaching it on the estimate; when the goal is the limit, it also says how many memory alone would hold.</p></div></details>
@@ -2132,13 +2149,16 @@ const GOALS = {
    next window (keepsUp). With any other workload on the model the floor stays, since they all share one
    speed. */
 const allStreams = () => groups().every(vidOn);
-const goalNow = () => allStreams() ? {...GOALS[S.goal], tps:0} : GOALS[S.goal];
+const goalNow = () => allStreams() ? {...GOALS[S.goal], tps:0} : allRuns() ? {...GOALS[S.goal], tps:0, ttft:Infinity, ans:Infinity} : GOALS[S.goal];   // a run's goal is its whole time (inTime)
 const GOAL_NAMES = {
   chat:   {any:"Any speed — smallest that fits", read:"Readable", smooth:"Smooth chat", fast:"Fast"},
   stream: {any:"No goal — smallest that fits", read:"Answer starts within 5 s", smooth:"Answer starts within 2 s", fast:"Answer starts within 1 s"},
+  run:    {any:"No goal — smallest that holds the runs", read:"Runs finish in time", smooth:"Runs finish in time", fast:"Runs finish in time"},
 };
 /* the goal in words, for the thinking as users see it */
 const goalDesc = () => { const g = goalNow();
+  if(allRuns()) return S.goal==="any" ? "No goal: the smallest setup that holds the runs in progress. Nothing checks how long a run takes."
+    : `Every run finishes within ${groups().length > 1 ? "its time" : plural(S.amin, "minute")}, tools included (set under Agent runs).`;
   if(allStreams()) return S.goal==="any" ? "No goal: the smallest setup that holds the model. Nothing checks that the cameras keep up."
     : `${hideThink() ? `Each answer starts within ${g.ans} s of its check` : `The first reply to each check comes within ${g.ttft} s`}, and every check is answered before the next one arrives.`;
   return S.goal!=="any" && hideThink() ? `${g.tps}+ tok/s per user, answer within ${g.ans} s.` : g.desc; };
@@ -2162,13 +2182,19 @@ const streamsOf = t => t.per.filter(x=> x.stride);
 const keepsUp   = t => streamsOf(t).every(x=> lastsHigh(t, x) <= x.stride);
 const streamVs  = t => !streamsOf(t).length ? "" : keepsUp(t) ? "; each video window is answered before the next arrives"
   : streamsOf(t).some(x=> x.lasts > x.stride) ? "; video windows arrive faster than they are answered" : `; video windows may arrive faster than they are answered, ${say("on the cautious side", "at the slow end")}`;
-const meetsGoal = t => tpsLow(t) >= goalNow().tps && waitHigh(t) <= waitLimit() && (S.goal==="any" || keepsUp(t));
+/* An agent run is in time when its steps, each with its wait on a tool, fit in the minutes it is given, at the
+   cautious end of both ranges. */
+const runsOf  = t => t.per.filter(x=> x.steps);
+const runTime = x => x.steps*(x.lasts + x.idle);
+const runHigh = (t, x) => x.steps*(lastsHigh(t, x) + x.idle);
+const inTime  = t => runsOf(t).every(x=> runHigh(t, x) <= x.w.amin*60);
+const meetsGoal = t => tpsLow(t) >= goalNow().tps && waitHigh(t) <= waitLimit() && (S.goal==="any" || (keepsUp(t) && inTime(t)));
 /* how far a setup is from the goal, on whichever side is worse: 1 or less means it's met */
-const goalGap = t => Math.max(goalNow().tps / tpsLow(t), waitHigh(t) / waitLimit(), ...(S.goal==="any" ? [] : streamsOf(t).map(x=> lastsHigh(t, x)/x.stride)));
+const goalGap = t => Math.max(goalNow().tps / tpsLow(t), waitHigh(t) / waitLimit(), ...(S.goal==="any" ? [] : [...streamsOf(t).map(x=> lastsHigh(t, x)/x.stride), ...runsOf(t).map(x=> runHigh(t, x)/(x.w.amin*60))]));
 /* a figure against the goal, in words: short of it outright, or only at the cautious end */
-const tpsVsGoal  = t => { const g = goalNow().tps;  return !g ? "no floor for watched cameras: they are judged on keeping up" : t.perUser < g ? `below the ${g}+ goal` : tpsLow(t) < g ? `below the ${g}+ goal ${say("on the cautious side", "at the low end")}` : `meets the ${g}+ goal`; };
-const ttftVsGoal = t => { const g = goalNow().ttft; return (t.ttft > g ? `over the ${g} s goal` : ttftHigh(t) > g ? `over the ${g} s goal ${say("on the cautious side", "at the slow end")}` : `within the ${g} s goal`) + streamVs(t); };
-const answerVsGoal = t => { const g = goalNow().ans; return (answerStart(t) > g ? `over the ${g} s goal` : answerHigh(t) > g ? `over the ${g} s goal ${say("on the cautious side", "at the slow end")}` : `within the ${g} s goal`) + streamVs(t); };
+const tpsVsGoal  = t => { const g = goalNow().tps;  return !g ? (allRuns() ? "no floor for agent runs: they are judged on a run's time" : "no floor for watched cameras: they are judged on keeping up") : t.perUser < g ? `below the ${g}+ goal` : tpsLow(t) < g ? `below the ${g}+ goal ${say("on the cautious side", "at the low end")}` : `meets the ${g}+ goal`; };
+const ttftVsGoal = t => { const g = goalNow().ttft; if(!isFinite(g) && S.goal!=="any") return "a step's wait: part of the run's time"; return (t.ttft > g ? `over the ${g} s goal` : ttftHigh(t) > g ? `over the ${g} s goal ${say("on the cautious side", "at the slow end")}` : `within the ${g} s goal`) + streamVs(t); };
+const answerVsGoal = t => { const g = goalNow().ans; if(!isFinite(g) && S.goal!=="any") return "a step's wait: part of the run's time"; return (answerStart(t) > g ? `over the ${g} s goal` : answerHigh(t) > g ? `over the ${g} s goal ${say("on the cautious side", "at the slow end")}` : `within the ${g} s goal`) + streamVs(t); };
 /* a wait of seconds to minutes, as a figure and its unit, and the likely range of the answer's start */
 const waitParts = s => s >= 90 ? [(s/60).toFixed(1), "min"] : s >= 10 ? [String(Math.round(s)), "s"] : [s.toFixed(1), "s"];
 const answerSpan = t => { const lo = t.ttft*RANGE.ttft[0] + S.thinking/(t.perUser*RANGE.speed[1]), hi = answerHigh(t);
@@ -2196,6 +2222,9 @@ const WORKLOADS = {
   vision:  {name:"Image understanding",   prompt:1024,  reply:512,  chunk:2048, shared:512,  fresh:null, img:1, desc:"A photo, scan or screenshot with a question about it: one image and 1K of text in, 512 out."},
   docs:    {name:"Read documents",        prompt:512,   reply:512,  chunk:8192, shared:256,  fresh:null, dpages:10, desc:"Documents read a page at a time, as page images, as extracted text or as both: a document and a question in, an extraction or a summary out. Set the pages and how they are read under Reading documents."},
   stream:  {name:"Watch cameras",         prompt:512,   reply:128,  chunk:2048, shared:256,  fresh:null, vfps:2, vwin:10, vstride:10, desc:"Cameras, or screen feeds, watched for events: every few seconds, a stretch of video and a question in, a short answer out. Set how soon you must know and how long an event lasts under Watching cameras."},
+  runs:    {name:"Coding agent run",      prompt:8192,  reply:400,  chunk:8192, shared:4096, fresh:null, steps:40, aadd:3000, atool:5, amin:10, desc:"An agent working through a coding task a step at a time: files read, commands run, edits made. 8K to start, about 3K of tool output read on each of 40 steps."},
+  research:{name:"Research agent run",    prompt:4096,  reply:300,  chunk:8192, shared:2048, fresh:null, steps:25, aadd:6000, atool:8, amin:10, desc:"An agent that searches, opens pages and reads them before answering: 4K to start, about 6K of page text read on each of 25 steps."},
+  ops:     {name:"Support or ops agent run", prompt:8192, reply:250, chunk:8192, shared:6144, fresh:null, steps:12, aadd:1500, atool:2, amin:3, desc:"An agent that looks things up and acts through a company's own systems: 8K of instructions and tools to start, about 1.5K of results read on each of 12 steps."},
   custom:  {name:"Custom",                                                      desc:"Your own prompt and reply lengths."},
 };
 
@@ -2386,6 +2415,50 @@ const docTok   = w => docPages(w) * pageTok();
 const docReqs  = w => docPages(w) ? Math.ceil(w.dpages/docPages(w)) : 0;   // the requests one document takes
 const allDocs  = () => groups().every(docOn);
 const docFlops = m => m.vis?.enc ? 2 * m.vis.enc*1e9 * pageImg() * (m.vis.merge||1) : 0;   // the encoder's pass over one page
+/* ---------------- agent runs ----------------
+   An agent works through a task in steps. Each step is one request: everything so far goes in, a tool call or a
+   piece of the answer comes out, a tool runs, and its result is added for the next step. So a run's context grows:
+   it starts at the workload's prompt length and every step adds what the tool returned (aadd) and what the model
+   wrote (the reply; thinking is not kept). When it would pass the limit (alimit, or what the model's context
+   leaves), the run is compacted: the model writes a summary, taken as RUN_SUM tokens, and carries on from the start
+   plus that summary.
+   What the engine is given, for a workload of runs:
+   · a step's prompt is the run's average context, so its cache costs what an average step's does to read;
+   · of it, only the new part is read each step: the tool result, plus the start once a run and the summary after
+     each compaction, spread over the steps (with prompt caching off, all of it, every step);
+   · memory holds the runs in progress at once. They are at different points, so each is counted at the average
+     plus two standard errors of the mean for the runs on a copy, and never above the longest: one run alone is
+     counted at its longest, a hundred at close to the average;
+   · between steps a run waits on its tool (atool seconds): it keeps its cache but takes no part in the engine's
+     steps (throughput);
+   · the goal is the time a whole run takes, tools included (amin minutes), in place of a chat's speed goal. */
+const RUN_SUM = 4000, RUN_STEPS_MAX = 2000, RUN_ADD_MAX = 200000, RUN_KEYS = ["runs", "research", "ops"];
+const runOn   = w => S.sizer==="agt" && w.steps > 0;
+const allRuns = () => groups().every(runOn);
+const RUN_MEMO = new Map();
+function runOf(w){
+  const m = activeModel(), key = [m.id, m.ctx, w.prompt, w.reply, S.thinking, w.steps, w.aadd, w.alimit, w.shared].join();
+  if(RUN_MEMO.has(key)) return RUN_MEMO.get(key);
+  if(RUN_MEMO.size >= 500) RUN_MEMO.clear();
+  const N = Math.max(1, w.steps), G = w.aadd + w.reply, room = Math.max(1, m.ctx - S.thinking - w.reply);
+  const L = Math.min(w.alimit > 0 ? w.alimit : Infinity, room), low = w.prompt + RUN_SUM;
+  let c = w.prompt, sum = 0, sq = 0, max = 0, comp = 0, over = false;
+  for(let i = 0; i < N; i++){
+    if(c > L){ if(i > 0 && low + G <= L){ comp++; c = low; } else { over = true; c = L; } }   // over: no room to work in, even compacted
+    sum += c; sq += c*c; max = Math.max(max, c); c += G;
+  }
+  const mean = sum/N, sd = Math.sqrt(Math.max(0, sq/N - mean*mean));
+  const r = {N, G, L, mean, sd, max, comp, over, end: c - G,
+             fresh: (w.prompt - Math.min(w.shared, w.prompt) + (N - 1)*w.aadd + comp*RUN_SUM)/N,   // new tokens read a step, on average
+             gen: comp*RUN_SUM/N};                                                              // the summaries written, a step
+  RUN_MEMO.set(key, r);
+  return r;
+}
+const runTok = w => runOn(w) ? Math.round(runOf(w).mean) - w.prompt : 0;       // what an average step's prompt holds beyond the start
+const runGen = w => runOn(w) ? runOf(w).gen : 0;
+/* what each of n runs on a copy is counted at in memory, beyond the average */
+const runMem = (w, n) => { if(!runOn(w)) return 0; const a = runOf(w);
+  return Math.round(Math.min(a.max, a.mean + 2*a.sd/Math.sqrt(Math.max(1, n))) - a.mean); };
 const mediaTok = w => imgTok(w) + vidTok(w) + docTok(w);       // what a request's images, video and pages add to its prompt
 /* the encoder's pass over one group of frames */
 const vidFlops = m => m.vis?.enc && m.vis.video ? 2 * m.vis.enc*1e9 * (vidEach() - m.vis.video.extra) * (m.vis.merge||1) : 0;
@@ -2399,8 +2472,9 @@ const DATA_AS_OF = "November 2026";   // when the model and board figures were l
 /* The estimator's version, carried in every shared link and summary. A link made under an older
    version opens with the changes since then listed, so a sizing never shifts without saying so.
    Bump it with each release tag; add to CHANGES whenever a release changes what the figures come to. */
-const VERSION = "1.15.0";
+const VERSION = "1.16.0";
 const CHANGES = [
+  {v:"1.16.0", what:"A third page, the Agent Inference Estimator (agents.html), sizes agents that work through long tasks a step at a time. It takes the agent runs in progress at once, the steps in a run, what each step reads from its tool, the time tools take and the context a run is compacted at, and judges a setup on how long a whole run takes. It adds Time per run and Runs an hour. No sizing on the LLM or Vision pages changes: the same inputs give the same servers and GPUs."},
   {v:"1.15.0", what:"Both estimators take a sizing profile, under Size for. Minimum is the smallest setup that meets the goal, as before. Recommended sizes for more users than entered (Headroom in Advanced settings, 30% unless changed). Enterprise HA does the same and adds one server more than the load takes, so any one can be down. Minimum is the default, so no sizing that existed before changes: the same inputs give the same servers and GPUs."},
   {v:"1.14.0", what:"The Vision Inference Estimator sizes documents: a Read documents workload takes the pages in a document and whether they are read as images, as text or as both, and adds a Pages a minute figure. Video streams are now counted as cameras watched, with the cameras a setup has room for. No sizing that existed before changes: the same inputs give the same servers and GPUs."},
   {v:"1.13.0", what:"A model that one server can't serve now runs on several servers of the same build, up to Nodes in Advanced settings (8 by default; 1 sizes a single node, as before). Each server runs whole copies of the model, so a copy never spans servers and its speed is as on one server. A second server is taken only when no board's one server does the job, so every answer one server gave is unchanged. Where one node used to serve only some of the users, the answer now names the servers that serve them all: Llama 3.1 405B for 128 chat users is 2 × HGX B200, where one served 87. Once several boards need the same number of servers, the one with the least GPU memory is suggested, so many of those answers move from the HGX B300 to the HGX B200. The L40S is obsolete and no longer offered: a sizing that used it now gets another board, most often the RTX PRO 6000 or RTX PRO 4500, and a link that pinned it opens on the recommendation. Images and video are sized on a page of their own, the Vision Inference Estimator (vision.html); text sizing is unchanged by it."},
@@ -2423,6 +2497,12 @@ const olderThan = (a, b) => { const x = a.split(".").map(Number), y = b.split(".
 /* how a prompt splits under prompt caching: the part new to this request is the only part read
    before the first reply; the shared part is stored once per GPU, not once per user */
 function promptParts(w = S){             // w = a workload: the first one (S) or an added one
+  if(runOn(w)){                            // a step of an agent run: its average context, of which the tool result is new
+    const a = runOf(w), P = Math.max(1, Math.round(a.mean));
+    if(!S.cache) return {P, shared:0, fresh:P};
+    const fresh = Math.max(1, Math.min(P, Math.round(a.fresh)));
+    return {P, shared:Math.min(w.shared, P - fresh), fresh};
+  }
   const img = mediaTok(w), P = w.prompt + img;   // a request's images and video are new each time, so they are read with the new part
   if(!S.cache) return {P, shared:0, fresh:P};
   if(w.fresh==null){ const shared = Math.min(w.shared, Math.floor(P/2)); return {P, shared, fresh:P-shared}; }
@@ -2469,6 +2549,7 @@ const S = { wq:2, wqLbl:"NATIVE", kq:2, tp:1, pp:1, tpo:"auto", pipe:0, chunk:51
             workload:"chat", prompt:2048, reply:512, wantPrompt:2048, wantReply:512,
             img:0,             // images sent with each request of the first workload (an added one carries its own img)
             imgRes:IMG_DEF,    // their resolution (an id in IMG_RES), for every workload of this model
+            steps:0, aadd:0, atool:0, alimit:0, amin:10,   // the first workload's agent runs: steps each (0 = none), tokens a step adds, seconds in tools a step, the context a run is compacted at (0 = the model's), and the minutes a run is given
             dpages:0,          // pages in each document the first workload reads (0 = it reads none; an added one carries its own)
             docMode:"img", docQ:DOC_Q_DEF,   // how pages are read (DOC_MODES) and rendered (an id in DOC_Q), for every workload of this model
             vfps:0, vwin:0, vstride:0,   // the first workload's video, when it is a stream: frames a second sampled, seconds in a window, seconds between windows (0 = no video)
@@ -2499,7 +2580,7 @@ S.scope = new Set(CATALOG.servers.map(sv=> sv.id));   // every server in scope t
    belongs to the page, whatever the model. */
 const PER_MODEL = ["custom", "wq", "wqLbl", "kq", "tp", "pp", "tpo", "pipe", "chunk", "chunkBase", "users", "goal", "workload",
   "prompt", "reply", "wantPrompt", "wantReply", "think", "thinkTok", "thinking", "seeThink", "shared", "fresh",
-  "img", "imgRes", "dpages", "docMode", "docQ", "vfps", "vwin", "vstride", "vidRes", "cam", "traffic", "trafficApplied", "extra"];
+  "img", "imgRes", "steps", "aadd", "atool", "alimit", "amin", "dpages", "docMode", "docQ", "vfps", "vwin", "vstride", "vidRes", "cam", "traffic", "trafficApplied", "extra"];
 const specOf   = () => structuredClone({m: M.id, ...Object.fromEntries(PER_MODEL.map(k=> [k, S[k]]))});
 const saveSpec = () => { S.models[S.edit] = specOf(); };
 function useSpec(spec){ M = findModel(spec.m); PER_MODEL.forEach(k=> S[k] = structuredClone(spec[k])); }
@@ -2520,9 +2601,9 @@ const MIX_MAX  = 3;                                  // added workloads, beyond 
 const groups   = () => [S, ...S.extra];
 const mixed    = () => S.extra.length > 0;
 const allUsers = () => S.extra.reduce((n, w)=> n + w.users, S.users);
-const mixAt    = n => { const all = allUsers(); return groups().map(w=> ({w, users: w.users*n/all, ctx: w.prompt + mediaTok(w) + S.thinking + w.reply})); };
+const mixAt    = n => { const all = allUsers(); return groups().map(w=> ({w, users: w.users*n/all, ctx: w.prompt + mediaTok(w) + runTok(w) + runMem(w, w.users*n/all) + S.thinking + w.reply})); };
 /* what is counted: streams when the model's one workload is a video stream, else users */
-const people = n => (allStreams() ? "camera" : allDocs() ? "document" : "user") + (n===1 ? "" : "s");
+const people = n => (allStreams() ? "camera" : allDocs() ? "document" : allRuns() ? "agent run" : "user") + (n===1 ? "" : "s");
 /* for cameras, what a count of them comes to on each GPU: the figure a cost per camera is worked from */
 const perGpu = (n, gpus) => allStreams() && n && gpus && n < 1e5 ? `<br>about ${n/gpus >= 10 ? commas(Math.round(n/gpus)) : +(n/gpus).toFixed(1)} a GPU` : "";
 /* each workload's name, numbered when two share one ("Custom 1", "Custom 2") */
@@ -2751,10 +2832,26 @@ const PREC = {                  // d = share of the bandwidth saving realized ·
    TP all-reduces run within a stage, over its bridged group. Between passes a microbatch's activations
    cross to the next stage over PCIe; the pp − 1 crossings of a token for everyone are added to the
    step as pipeline fill, the rest overlapping the other stages' work. */
+/* A workload of agent runs spends part of every step waiting on a tool. Those runs keep their caches but write no
+   token, so the engine's steps carry only the runs that are in it: act[i] is that share of workload i's runs. It
+   follows from the speed, which follows from it, so start with every run in the engine (the slowest it can be) and
+   close in. With no such workload this is throughputAt as it stands. */
 function throughput(g, tp, chunk = S.chunk, users = allUsers(), pp = 1){
+  let t = throughputAt(g, tp, chunk, users, pp, null);
+  if(!t.per.some(x=> x.idle)) return t;
+  let act = t.per.map(()=> 1);
+  for(let k = 0; k < 8; k++){
+    act = t.per.map((x, i)=> x.idle ? (act[i] + Math.min(1, x.rate*x.lasts/x.users))/2 : 1);
+    t = throughputAt(g, tp, chunk, users, pp, act);
+  }
+  t.act = act;
+  return t;
+}
+function throughputAt(g, tp, chunk, users, pp, act){
   const m = activeModel();
   const n = tp*pp;
-  const mix = mixAt(users);
+  const mix = mixAt(users), actOf = x => act ? act[mix.indexOf(x)] : 1;
+  const usersNow = act ? mix.reduce((s, x)=> s + x.users*actOf(x), 0) : users;   // the requests a step carries
   const cls = precClass(m);
   let {d, p} = cls==="FP8" ? {d:CAL.fp8d, p:CAL.fp8p} : PREC[cls];
   if(cls==="FP8" && !g.fp8){ d=0.85; p=0.9; }   // weight-only FP8 kernels on boards without FP8 cores
@@ -2767,7 +2864,7 @@ function throughput(g, tp, chunk = S.chunk, users = allUsers(), pp = 1){
   if(m.E){
     const experts = (dense - m.pa*1e9) * m.E/(m.E - m.K), shared = dense - experts;
     paramsActive = m.pa*1e9;
-    paramsRead   = shared + experts*(1 - Math.pow(1 - m.K/m.E, users));
+    paramsRead   = shared + experts*(1 - Math.pow(1 - m.K/m.E, usersNow));
   }
 
   // one link crossing per all-reduce: fixed latency + ring transfer of the activations
@@ -2779,14 +2876,14 @@ function throughput(g, tp, chunk = S.chunk, users = allUsers(), pp = 1){
      every request's cache. Each is taken halfway through its thinking + reply. */
   let cacheRead = 0, flops = 0;
   for(const x of mix){
-    const live = cacheFor(m, x.w.prompt + mediaTok(x.w) + (S.thinking + x.w.reply)/2, tp);   // what each request's cache costs to read per step
-    cacheRead += live.readPg * x.users;
+    const live = cacheFor(m, x.w.prompt + mediaTok(x.w) + runTok(x.w) + (S.thinking + x.w.reply)/2, tp);   // what each request's cache costs to read per step
+    cacheRead += live.readPg * x.users*actOf(x);
     // attention is two matmuls (scores, then values) over the span, 2 FLOPs per multiply-add
-    flops += x.users * (2*paramsActive + 4*live.span*m.h);
+    flops += x.users*actOf(x) * (2*paramsActive + 4*live.span*m.h);
   }
   const eff       = g.stack==="rocm" ? CAL.rocm : 1;     // AMD's stack reaches less of the same hardware shares
   /* one pass of one stage over one microbatch (with pp = 1, the whole step's memory and compute) */
-  const uPass     = Math.ceil(users/pp);                 // requests in a microbatch
+  const uPass     = Math.ceil(usersNow/pp);              // requests in a microbatch
   const readPass  = paramsRead*S.wq/n + cacheRead/(pp*pp);
   const tMemPass  = readPass / (g.bw*GB * CAL.mbu * eff * d);
   const tCompPass = flops/pp / (g.flops*1e12 * CAL.mfuDecode * eff * p * n);
@@ -2830,7 +2927,8 @@ function throughput(g, tp, chunk = S.chunk, users = allUsers(), pp = 1){
     const imgs = imgsOf(x.w), vgroups = vidGroups(x.w), pages = docPages(x.w);
     const enc = (imgs*encFlops(m) + vgroups*vidFlops(m) + pages*docFlops(m)) / (g.flops*1e12 * CAL.mfuPrefill * eff);
     const stride = vgroups ? x.w.vstride : 0;                // a stream sends a window every stride seconds; 0 = a user, who sends on getting a reply
-    return {vgroups, stride, i, w:x.w, users:x.users, gen: S.thinking + x.w.reply, prompt:P, chunks, read, pause, prefillTps: P/read, secTok, attnPerTok, imgs, pages, enc};
+    const idle = runOn(x.w) ? x.w.atool : 0;                 // a run's wait on its tool, between one step and the next
+    return {vgroups, stride, idle, steps: runOn(x.w) ? runOf(x.w).N : 0, i, w:x.w, users:x.users, gen: S.thinking + x.w.reply + runGen(x.w), prompt:P, chunks, read, pause, prefillTps: P/read, secTok, attnPerTok, imgs, pages, enc};
   });
 
   /* Under load. Each of a workload's users sends a new request as soon as the last one is answered, so
@@ -2853,7 +2951,7 @@ function throughput(g, tp, chunk = S.chunk, users = allUsers(), pp = 1){
      at each wait. Overload shows up as slow replies and long waits, never as a queue that grows forever. */
   /* a stream's next window comes when its stride is up, or when the last one is answered if that takes
      longer (it has fallen behind, and skips to the newest window) */
-  const rate = (x, wait, v) => x.users / Math.max(x.stride, CAL.request + x.enc + wait + x.read + x.gen/v);   // a workload's arrivals a second
+  const rate = (x, wait, v) => x.users / Math.max(x.stride, CAL.request + x.enc + wait + x.read + x.gen/v + x.idle);   // a workload's arrivals a second
   const speedAt = wait => {                                  // where steps a second = the speed assumed
     let lo = 0, hi = 1/tStep;                                // no step is shorter than tStep
     for(let k=0; k<20; k++){
@@ -3374,15 +3472,15 @@ function baysHtml(c, d){
 function statsHtml(d){
   const t = d.t, all = sizeAll(), real = allUsers(), g = goalNow(), basis = speedBasis(d), mine = profNow()==="min" ? `your ${commas(all)}` : `the ${commas(all)} sized for`;
   return `<div class="statstrip">`
-    + statCell("tpsUser", "Speed per user", ...tpsSpan(t.perUser), `estimate ${fmtTpsShort(t.perUser)}${S.goal!=="any" && g.tps ? ` · goal ${g.tps}+` : ""}${basis.length ? ` · ${basis.join(" · ")}` : ""}`, basis.length ? "warn" : "")
+    + statCell("tpsUser", allRuns() ? "Speed per run" : "Speed per user", ...tpsSpan(t.perUser), `estimate ${fmtTpsShort(t.perUser)}${S.goal!=="any" && g.tps ? ` · goal ${g.tps}+` : ""}${basis.length ? ` · ${basis.join(" · ")}` : ""}`, basis.length ? "warn" : "")
     + (hideThink()
        // users don't see the thinking: the wait they feel, and the goal, run to the start of the answer (as the GPU view's tile)
        ? statCell("answer", "Answer starts", ...answerSpan(t),
-           `after ${fmtWait(S.thinking/t.perUser)} of thinking users don't see · estimate ${fmtWait(answerStart(t))}${S.goal!=="any" ? ` · goal within ${g.ans} s` : ""}`,
+           `after ${fmtWait(S.thinking/t.perUser)} of thinking users don't see · estimate ${fmtWait(answerStart(t))}${S.goal!=="any" && isFinite(g.ans) ? ` · goal within ${g.ans} s` : ""}`,
            S.goal!=="any" && answerHigh(t) > g.ans ? "warn" : "")
-       : statCell("ttft", "First token", ...timeSpan(t.ttft), `estimate ${fmtTime(t.ttft).join(" ")}${S.goal!=="any" ? ` · goal under ${g.ttft} s` : ""}`
+       : statCell("ttft", "First token", ...timeSpan(t.ttft), `estimate ${fmtTime(t.ttft).join(" ")}${S.goal!=="any" && isFinite(g.ttft) ? ` · goal under ${g.ttft} s` : ""}`
            + (S.thinking ? `<br>answer after ${fmtWait(answerStart(t))} of thinking users see` : "")))
-    + keepCell(t) + decodeCell(d, false) + pagesCell(d)
+    + keepCell(t) + decodeCell(d, false) + pagesCell(d) + runCell(d)
     + statCell("capacity", "Room for", commas(d.room), people(d.room), d.room < all ? (d.room ? `of ${mine}: below the goal past that` : `of ${mine}: none within the goal`) : `you have ${commas(real)}${all > real ? `, sized for ${commas(all)}` : ""}` + perGpu(d.room, d.gpus), d.room < all ? "warn" : "")
     + statCell("srvGpu", "GPU memory", boxTotal(d.memGB).split(" ")[0], S.unit, `${fmtMem(d.perGB)} used of ${boxMem(d.g)} per card`)
     + `</div>`;
@@ -4373,9 +4471,9 @@ function renderVerdict({m, r, tp, reps, totGB, perGB, g, fits, active, picked, s
              fits ? `${Math.round(perGB/g.cap*100)}% full${active.gpus>1 ? ` · ${fmtMem(totGB*reps)} in all` : ""}`
                   : `${fmtMem(perGB - g.cap*USABLE)} over the usable ${fmtMem(g.cap*USABLE)}`, fits ? "" : "bad")
          : statCell("perGPU", "Per GPU", fmtMemN(perGB), S.unit, S.tpo!=="auto" && !splitsHeads(m, tp) ? `split ${tp} ways, which the engine can't run` : `split ${tp} ways — more than any board holds`, "bad"))
-    + (speed ? statCell("tpsUser", "Speed per user", ...tpsSpan(speed.perUser),
+    + (speed ? statCell("tpsUser", allRuns() ? "Speed per run" : "Speed per user", ...tpsSpan(speed.perUser),
                  (hasGoal ? tpsVsGoal(speed) : feelFor(speed.perUser)) + `<br>estimate ${fmtTpsShort(speed.perUser)} tok/s${extrapBadge(g)}` + between, slowTps ? "warn" : "")
-             : statCell("tpsUser", "Speed per user", "—", "", na))
+             : statCell("tpsUser", allRuns() ? "Speed per run" : "Speed per user", "—", "", na))
     + (!speed ? statCell("ttft", "First token", "—", "", na)
        // users don't see the thinking: the wait they feel, and the goal, run to the start of the answer
        : hid ? statCell("answer", "Answer starts", ...answerSpan(speed),
@@ -4387,7 +4485,7 @@ function renderVerdict({m, r, tp, reps, totGB, perGB, g, fits, active, picked, s
                  + perWl + queued + (hasGoal ? ttftVsGoal(speed) : `${commas(speed.prompt)} ${say("new tokens to read", "new prompt tokens")}`) + `<br>estimate ${fmtTime(speed.ttft).join(" ")}${extrapBadge(g)}`,
                  slowWait ? "warn" : ""))
     + (speed ? keepCell(speed) : "") + (active && fits ? decodeCell(active, !!systemOf(g)) : "")
-    + (speed && active && fits && allStreams() ? roomCell(active) : "") + (speed && active && fits && active.t ? pagesCell(active) : "");
+    + (speed && active && fits && allStreams() ? roomCell(active) : "") + (speed && active && fits && active.t ? pagesCell(active) + runCell(active) : "");
 }
 
 
@@ -4707,6 +4805,7 @@ function renderWorked(d){
   const hiT = ttftHigh(t);
   const ttftRows = [
     ...(x.imgs ? [row("images", `${x.imgs} × ${commas(imgEach())} tokens (${imgAnySize(m) ? "any size" : imgRes().res}) = ${commas(x.imgs*imgEach())} prompt tokens, new on every request`)] : []),
+    ...(x.steps ? [row("run", `${commas(x.steps)} steps × (${mins(x.lasts)} in the model + ${x.idle} s in tools) = ${mins(runTime(x))} a run; an average step's context is ${commas(promptParts(x.w).P)} tokens, of which ${commas(promptParts(x.w).fresh)} are new`)] : []),
     ...(x.pages ? [row("pages", `${commas(x.pages)} × ${commas(pageTok())} tokens (${[pageImg() ? `${commas(pageImg())} as an image of ${docQ().res}` : "", docTxt() ? `${commas(DOC_TEXT)} of text` : ""].filter(Boolean).join(" + ")}) = ${commas(x.pages*pageTok())} prompt tokens, new on every request`)] : []),
     ...(x.vgroups ? [row("video", `${x.w.vwin} s at ${x.w.vfps} frames a second = ${commas(x.vgroups)} ${m.vis.video.group>1 ? `groups of ${m.vis.video.group} frames` : "frames"} × ${commas(vidEach())} tokens = ${commas(x.vgroups*vidEach())} prompt tokens, new in every window`)] : []),
     ...(x.enc ? [row("encoding them", `2 × ${num(m.vis.enc)}B encoder × ${commas(Math.round((x.imgs*encFlops(m) + x.vgroups*vidFlops(m) + x.pages*docFlops(m))/(2*m.vis.enc*1e9)))} patches ÷ (${commas(g.flops)} TFLOPS × ${CAL.mfuPrefill} reached${w.eff!==1 ? ` × ${w.eff} ROCm` : ""}) = ${ms(x.enc)} on one GPU; modeled, no benchmark here sends images or video`)] : []),
@@ -4716,7 +4815,7 @@ function renderWorked(d){
     row("waiting for others", waitExpr),
     row("first token", `${ms(CAL.request)} taking it in${x.enc ? ` + ${ms(x.enc)} encoding` : ""} + ${ms(t.wait)} + ${ms(x.read)} = ${ms(t.ttft)}`),
     row("likely", `× ${RANGE.ttft[0]} to × ${RANGE.ttft[1]} = ${ms(t.ttft*RANGE.ttft[0])}–${ms(hiT)}`
-      + (hasGoal && !hideThink() ? `; goal at the slow end: ${ms(hiT)} ≤ ${goal.ttft} s ` + check(hiT <= goal.ttft, hiT <= goal.ttft ? "✓" : "✗") : "")),
+      + (hasGoal && !hideThink() && isFinite(goal.ttft) ? `; goal at the slow end: ${ms(hiT)} ≤ ${goal.ttft} s ` + check(hiT <= goal.ttft, hiT <= goal.ttft ? "✓" : "✗") : "")),
   ];
   for(const y of streamsOf(t)){
     const hi = lastsHigh(t, y), ok = hi <= y.stride;
@@ -4727,7 +4826,7 @@ function renderWorked(d){
   if(S.thinking){
     ttftRows.push(row(hideThink() ? "answer starts" : "answer after thinking",
       `${ms(t.ttft)} + ${commas(S.thinking)} thinking ÷ ${fmtTps(t.perUser)} tok/s = ${fmtWait(answerStart(t))}`
-      + (hasGoal && hideThink() ? `; at the cautious end ${fmtWait(answerHigh(t))} ≤ ${goal.ans} s ` + check(answerHigh(t) <= goal.ans, answerHigh(t) <= goal.ans ? "✓" : "✗") : "")));
+      + (hasGoal && hideThink() && isFinite(goal.ans) ? `; at the cautious end ${fmtWait(answerHigh(t))} ≤ ${goal.ans} s ` + check(answerHigh(t) <= goal.ans, answerHigh(t) <= goal.ans ? "✓" : "✗") : "")));
   }
   const ttftCard = hideThink() ? card("Answer starts", fmtWait(answerStart(t)), ttftRows) : card("First token", ms(t.ttft), ttftRows);
 
@@ -4833,7 +4932,7 @@ const specUsers = s => s.extra.reduce((n, w)=> n + w.users, s.users);
 const plural    = (n, what) => `${commas(n)} ${what}${n===1 ? "" : "s"}`;
 const modelDot  = i => `<i class="mt-dot" style="background:${MODEL_COLORS[i]}" aria-hidden="true"></i>`;
 const GOAL_SHORT = {any:"any speed", read:"readable", smooth:"smooth chat", fast:"fast"};
-const goalShort = () => !allStreams() ? GOAL_SHORT[S.goal] : S.goal==="any" ? "no goal" : `answer starts within ${goalNow().ttft} s`;
+const goalShort = () => allRuns() ? (S.goal==="any" ? "no goal" : `a run within ${S.amin} min`) : !allStreams() ? GOAL_SHORT[S.goal] : S.goal==="any" ? "no goal" : `answer starts within ${goalNow().ttft} s`;
 
 /* ---------------- two sizers, two pages ----------------
    Text (llm, index.html) and Images & video (vis, vision.html) are sized by the same engine but asked about
@@ -4844,12 +4943,16 @@ const goalShort = () => !allStreams() ? GOAL_SHORT[S.goal] : S.goal==="any" ? "n
 const SIZERS = {
   llm: {title:"LLM Inference Estimator", sub:"The HPE server and GPUs your models and users need. Each model runs within one server.",
         ask:"What do you want to run?", presets:["chat", "rag", "agent", "summary", "custom"],
-        page:"index.html", other:"Sizing images or video? Vision estimator →"},
+        page:"index.html", link:"Chat and RAG: LLM estimator →"},
   vis: {title:"Vision Inference Estimator", sub:"The HPE server and GPUs for models that read images and watch cameras for events.",
         ask:"What should the model look at?", presets:["vision", "docs", "stream", "custom"], model:"nemo35-super-vl", workload:"stream",
-        page:"vision.html", other:"Sizing text only? LLM estimator →"},
+        page:"vision.html", link:"Images and video: Vision estimator →"},
+  agt: {title:"Agent Inference Estimator", sub:"The HPE server and GPUs for agents that work through long tasks a step at a time.",
+        ask:"What do the agents do?", presets:["runs", "research", "ops", "custom"], model:"devstral2", workload:"runs",
+        page:"agents.html", link:"Multi-step agents: Agent estimator →"},
 };
-const OTHER_SIZER = PAGE_SIZER==="vis" ? "llm" : "vis";
+const agtSpec = spec => RUN_KEYS.includes(spec.workload) || spec.steps > 0 || (spec.extra || []).some(w=> RUN_KEYS.includes(w.workload) || w.steps > 0);
+const OTHER_SIZERS = Object.keys(SIZERS).filter(k=> k!==PAGE_SIZER);
 const pageUrl = k => { try { return new URL(SIZERS[k].page, location.href.split("#")[0]).href; } catch(e) { return SIZERS[k].page; } };
 const visSpec = spec => ["vision", "docs", "stream"].includes(spec.workload) || spec.img > 0 || spec.vwin > 0 || spec.dpages > 0
   || (spec.extra || []).some(w=> ["vision", "docs", "stream"].includes(w.workload) || w.img > 0 || w.vwin > 0 || w.dpages > 0);
@@ -4859,6 +4962,7 @@ function freshSpec(k = S.sizer){
   if(!z.model) return structuredClone(DEFAULT_SPEC);
   return withSpec(DEFAULT_SPEC, ()=>{
     M = findModel(z.model);
+    if(k==="agt") S.thinkTok = 512;       // an agent thinks a little before each step, not a chat answer's worth
     S.think = z.workload==="stream" ? thinksOf(M)==="always" : thinkDefault();
     presetWorkload(z.workload);
     return specOf();
@@ -4866,8 +4970,8 @@ function freshSpec(k = S.sizer){
 }
 /* the title, the models and the workloads of this page's sizer */
 function showSizer(){
-  const z = SIZERS[S.sizer], vis = S.sizer==="vis", a = $('otherPage');
-  a.textContent = z.other; a.href = pageUrl(OTHER_SIZER);
+  const z = SIZERS[S.sizer], vis = S.sizer==="vis";
+  [$('otherPage'), $('otherPage2')].forEach((a, i)=> { a.textContent = SIZERS[OTHER_SIZERS[i]].link; a.href = pageUrl(OTHER_SIZERS[i]); });
   $('pageTitle').textContent = z.title; $('pageSub').textContent = z.sub; $('askTitle').textContent = z.ask;
   document.title = "HPE " + z.title;
   for(const o of modelSel.options){ const m = findModel(o.value); o.hidden = o.disabled = vis && !(m && m.vis); }
@@ -5237,7 +5341,7 @@ function showPrompt(){                   // everything that shows the lengths
   if(document.activeElement!==thinkNum) thinkNum.value = S.think ? S.thinking : S.thinkTok;
   const trimmed = S.wantPrompt > stops[stops.length-1] || S.wantReply > S.reply || S.thinking < (S.think ? S.thinkTok : 0);
   const pp = promptParts();
-  syncImg(); syncVid(); syncDoc();
+  syncImg(); syncVid(); syncDoc(); syncRun();
   $('workloadHint').textContent = WORKLOADS[S.workload].desc
     + (trimmed ? ` Trimmed to this model's ${fmtCtx(activeModel().ctx)} context.` : "")
     + imgHint(S)
@@ -5295,6 +5399,39 @@ dpagesNum.addEventListener('input', ()=>{ const n = Math.round(+dpagesNum.value)
 dpagesNum.addEventListener('change', ()=>{ dpagesNum.value = S.dpages; });
 docModeSel.addEventListener('change', ()=>{ S.docMode = docModeSel.value; setLengths(); render(); });
 docQSel.addEventListener('change', ()=>{ S.docQ = docQSel.value; setLengths(); render(); });
+/* The Agent runs panel: shown while the first workload is agent runs. Changing these keeps the workload. */
+const stepsNum=$('stepsNum'), aaddNum=$('aaddNum'), atoolNum=$('atoolNum'), alimitNum=$('alimitNum'), aminNum=$('aminNum');
+const mins = s => s >= 5400 ? `${(s/3600).toFixed(1)} h` : s >= 90 ? `${(s/60).toFixed(1)} min` : `${s >= 10 ? Math.round(s) : s.toFixed(1)} s`;
+function syncRun(){
+  const on = runOn(S);
+  $('runWrap').hidden = !on;
+  document.querySelector('label[for=ctx]').textContent = on ? "Starting context" : "Prompt length";
+  document.querySelector('label[for=replyNum]').textContent = on ? "Written per step" : "Reply length";
+  if(!on) return;
+  document.querySelector('label[for=usersNum]').textContent = "Agent runs at once";
+  const put = (el, v) => { if(document.activeElement!==el) el.value = v; };
+  put(stepsNum, S.steps); put(aaddNum, S.aadd); put(atoolNum, S.atool); put(alimitNum, S.alimit || ""); put(aminNum, S.amin);
+  $('runHint').textContent = runHint(S).trim();
+}
+/* what a workload's runs come to, in a sentence or two */
+function runHint(w){
+  if(!runOn(w)) return "";
+  const m = activeModel(), a = runOf(w), k = n => fmtCtx(Math.round(n));
+  return ` A run's context grows from ${k(w.prompt)} to ${k(a.max)} tokens${a.comp ? "" : ` over its ${commas(a.N)} steps`}, ${k(a.mean)} on average.`
+    + (a.over ? ` That is more than ${w.alimit > 0 && w.alimit < m.ctx - S.thinking - w.reply ? `the ${k(a.L)} it is compacted at` : `${m.n}'s ${fmtCtx(m.ctx)} context`} leaves room for, even compacted: the steps past it are counted at the limit, and a real run would fail there.`
+       : a.comp ? ` It reaches the ${k(a.L)} limit and is compacted ${a.comp===1 ? "once" : `${commas(a.comp)} times`}: each time the model writes a summary, taken as ${commas(RUN_SUM)} tokens, and carries on from the start plus that.` : "")
+    + (S.cache ? ` Each step reads about ${commas(Math.round(a.fresh))} new tokens; the rest is already cached.` : ` With prompt caching off, every step reads its whole context again.`)
+    + ` Memory holds every run in progress, each waiting on its tool for ${w.atool} s a step without loading the GPUs. Count sub-agents as runs of their own.`
+    + (S.goal!=="any" && a.N*w.atool >= w.amin*60 ? ` The tools alone take ${mins(a.N*w.atool)} of the ${mins(w.amin*60)} a run is given, so no hardware meets that: give a run longer, or enter fewer steps or faster tools.` : "");
+}
+const runField = (el, key, lo, hi, round) => {
+  el.addEventListener('input', ()=>{ const n = round ? Math.round(+el.value) : +el.value;
+    if(key==="alimit" && el.value===""){ S.alimit = 0; setLengths(); updateGoalHint(); render(); return; }
+    if(el.value==="" || !(n >= lo)) return; S[key] = Math.min(n, hi); setLengths(); updateGoalHint(); render(); });
+  el.addEventListener('change', ()=>{ el.value = key==="alimit" && !S.alimit ? "" : S[key]; });
+};
+runField(stepsNum, "steps", 1, RUN_STEPS_MAX, true); runField(aaddNum, "aadd", 0, RUN_ADD_MAX, true); runField(atoolNum, "atool", 0, 3600, false);
+runField(alimitNum, "alimit", 1024, 2000000, true); runField(aminNum, "amin", 0.5, 1440, false);
 /* what a workload's images come to, for the hint under it */
 function imgHint(w){
   if(!(w.img > 0)) return "";
@@ -5327,6 +5464,17 @@ const camSel = $('camSel');
 camSel.innerHTML = CAM.map(r=> `<option value="${r.id}">${r.n}, ${CAM_FPS} fps</option>`).join("");
 camSel.addEventListener('change', ()=>{ S.cam = camSel.value; render(); });
 vidResSel.innerHTML = VID_RES.map(r=> `<option value="${r.id}">${r.n}, ${r.w} × ${r.h}</option>`).join("");
+/* A run's time and the runs finished an hour, for the workloads that are agent runs, at the runs they have */
+function runCell(d){
+  const xs = runsOf(d.t); if(!xs.length) return "";
+  const x = xs.reduce((a, b)=> runHigh(d.t, b)/b.w.amin > runHigh(d.t, a)/a.w.amin ? b : a), t = runTime(x), hi = runHigh(d.t, x), lim = x.w.amin*60;
+  const late = S.goal!=="any" && hi > lim, hour = 3600*copiesBusy(d)*xs.reduce((s, y)=> s + y.rate/y.steps, 0);
+  const busy = d.t.act ? Math.round(100*d.t.act[x.i]) : 100;
+  return statCell("runTime", "Time per run", ...mins(t).split(" "),
+      `${mins(x.steps*x.lasts)} in the model + ${mins(x.steps*x.idle)} in tools<br>${mins(hi)} on the cautious side${S.goal!=="any" ? ` · goal ${mins(lim)}` : ""}`, late ? "warn" : "")
+    + statCell("runsHour", "Runs an hour", hour >= 10 ? commas(Math.round(hour)) : `${+hour.toFixed(1)}`, "",
+      `${commas(x.steps)} steps of about ${mins(x.lasts)} each<br>${busy}% of runs in the model at once, the rest in tools`);
+}
 /* Pages a minute: what the workloads that read documents get through, at the users they have */
 function pagesCell(d){
   const xs = d.t.per.filter(x=> x.pages); if(!xs.length) return "";
@@ -5403,7 +5551,7 @@ function resetThink(){ S.think = thinkDefault(); syncThink(); }   // a newly pic
 function presetWorkload(key){            // a preset sets both lengths and how prompts are read
   S.workload = key;
   const w = WORKLOADS[key];
-  if(key!=="custom"){ S.wantPrompt = w.prompt; S.wantReply = w.reply; S.chunk = S.chunkBase = w.chunk; S.shared = w.shared; S.fresh = w.fresh; S.img = w.img||0; S.dpages = w.dpages||0; S.vfps = w.vfps||0; S.vwin = w.vwin||0; S.vstride = w.vstride||0; }
+  if(key!=="custom"){ S.wantPrompt = w.prompt; S.wantReply = w.reply; S.chunk = S.chunkBase = w.chunk; S.shared = w.shared; S.fresh = w.fresh; S.img = w.img||0; S.steps = w.steps||0; S.aadd = w.aadd||0; S.atool = w.atool||0; S.alimit = 0; S.amin = w.amin||10; S.dpages = w.dpages||0; S.vfps = w.vfps||0; S.vwin = w.vwin||0; S.vstride = w.vstride||0; }
   fitLengths();
 }
 function applyWorkload(key){ presetWorkload(key); workloadSel.value = key; showSeg('chunk', S.chunk); showLengths(); }
@@ -5544,8 +5692,9 @@ $('vnote').addEventListener('click', e=>{ if(e.target.closest('[data-act="vnote"
 
 /* speed goal */
 const updateGoalHint = () => {            // the goal's options and hint, in a chat's words or a video stream's
-  const names = GOAL_NAMES[allStreams() ? "stream" : "chat"];
-  for(const o of $('goal').options) o.textContent = names[o.value];
+  const runs = allRuns(), names = GOAL_NAMES[allStreams() ? "stream" : runs ? "run" : "chat"];
+  if(runs && (S.goal==="read" || S.goal==="fast")){ S.goal = "smooth"; $('goal').value = "smooth"; }   // a run has one goal: its time
+  for(const o of $('goal').options){ o.textContent = names[o.value]; o.hidden = o.disabled = runs && (o.value==="read" || o.value==="fast"); }
   $('goalHint').textContent = goalDesc();
 };
 $('goal').addEventListener('change', e=>{ S.goal = e.target.value; updateGoalHint(); showPrompt(); render(); });
@@ -5577,12 +5726,12 @@ const MIX_WANT = {prompt:"wantPrompt", reply:"wantReply"};
 function presetInto(w, key){
   const p = WORKLOADS[key];
   w.workload = key;
-  if(key!=="custom") Object.assign(w, {wantPrompt:p.prompt, wantReply:p.reply, shared:p.shared, fresh:p.fresh, img:p.img||0, dpages:p.dpages||0, vfps:p.vfps||0, vwin:p.vwin||0, vstride:p.vstride||0});
+  if(key!=="custom") Object.assign(w, {wantPrompt:p.prompt, wantReply:p.reply, shared:p.shared, fresh:p.fresh, img:p.img||0, steps:p.steps||0, aadd:p.aadd||0, atool:p.atool||0, alimit:0, amin:p.amin||10, dpages:p.dpages||0, vfps:p.vfps||0, vwin:p.vwin||0, vstride:p.vstride||0});
   return w;
 }
 function renderMix(){                    // rebuild the rows: after adding or removing one, or opening a link
   $('mixWrap').hidden = !mixed();
-  $('mixAdd').hidden = S.extra.length >= MIX_MAX;
+  $('mixAdd').hidden = S.extra.length >= MIX_MAX || S.sizer==="agt";   // an agent model's runs are one workload
   const vis = !!activeModel().vis;       // an Images field on a model that takes them
   mixRows.innerHTML = S.extra.map((w, i)=> `<div class="mix-row${vis ? " img" : ""}" data-i="${i}">
       <div><label class="fld" for="mxw${i}">Workload</label><select id="mxw${i}" data-f="workload">${wlOptions()}</select></div>
@@ -5757,7 +5906,7 @@ let DL = null;   // claude.ai's downloads capability, when this page runs there
 /* The address holds only what differs from the defaults: the version first, then the page's settings and
    each model's. Model 1's keys are as they have always been; model k's are the same keys with k appended
    (m2, u2…). KEY_ORDER keeps a one-model link exactly as earlier versions wrote it. */
-const KEY_ORDER = ["v","m","c","u","w","p","r","cb","x","th","tv","wq","g","kv","tp","pp","ck","ov","pc","sv","nd","pf","hd","mm","vw","hs","cf","sh","fr","im","ip","vr","vn","vs","vp","vc","dp","dm","dq","sz","b","tf","tx","e"];   // tx: technical wording · e: the model the controls show, when not the first
+const KEY_ORDER = ["v","m","c","u","w","p","r","cb","x","th","tv","wq","g","kv","tp","pp","ck","ov","pc","sv","nd","pf","hd","mm","vw","hs","cf","sh","fr","im","ip","vr","vn","vs","vp","vc","dp","dm","dq","an","aa","at","al","am","sz","b","tf","tx","e"];   // tx: technical wording · e: the model the controls show, when not the first
 function stateToHash(){
   saveSpec();
   const out = [["v", VERSION]];               // the estimator the link was made with, first so it reads at a glance
@@ -5804,6 +5953,13 @@ function specToParams(spec){
     if(S.vwin && (S.workload==="custom" || S.vfps!==ws.vfps || S.vwin!==ws.vwin || S.vstride!==ws.vstride)) p.push(["vr", S.vfps], ["vn", S.vwin], ["vs", S.vstride]);
     if(m.vis?.video && S.vwin > 0 && camRes().id!==CAM_DEF) p.push(["vc", camRes().id]);   // what the cameras send
     if(m.vis?.video && vidRes().id!==VID_DEF) p.push(["vp", vidRes().id]);      // its frames' resolution
+    if(S.steps > 0 && S.sizer==="agt"){ const wr = WORKLOADS[S.workload], cu = S.workload==="custom";   // agent runs: what differs from the preset
+      if(cu || S.steps!==wr.steps) p.push(["an", S.steps]);
+      if(cu || S.aadd!==wr.aadd) p.push(["aa", S.aadd]);
+      if(cu || S.atool!==wr.atool) p.push(["at", S.atool]);
+      if(S.alimit) p.push(["al", S.alimit]);
+      if(cu || S.amin!==wr.amin) p.push(["am", S.amin]);
+    }
     if(S.dpages && (S.workload==="custom" || S.dpages!==WORKLOADS.docs.dpages)) p.push(["dp", S.dpages]);   // documents: pages each, how they are read and rendered, where not the defaults
     if(S.dpages && S.docMode!=="img") p.push(["dm", S.docMode]);
     if(S.dpages && docQ().id!==DOC_Q_DEF) p.push(["dq", docQ().id]);
@@ -5861,6 +6017,13 @@ function parseSpec(get, base){
     S.vidRes = resOf(VID_RES, get("vp"), VID_DEF).id;
     S.cam = resOf(CAM, get("vc"), CAM_DEF).id;
     presetWorkload(w);
+    if(w==="custom" || S.steps){               // a link's own agent runs, on Custom or on a run preset
+      const num = (k, lo, hi, round) => { const v = round ? Math.round(+get(k)) : +get(k); return get(k)!==null && get(k)!=="" && v >= lo ? Math.min(hi, v) : null; };
+      const an = num("an", 1, RUN_STEPS_MAX, true), aa = num("aa", 0, RUN_ADD_MAX, true), at = num("at", 0, 3600, false), al = num("al", 1024, 2000000, true), am = num("am", 0.5, 1440, false);
+      if(an!==null) S.steps = an; else if(w==="custom") S.steps = 0;
+      if(aa!==null) S.aadd = aa; if(at!==null) S.atool = at; if(am!==null) S.amin = am;
+      S.alimit = al===null ? 0 : al;
+    }
     S.docMode = own(DOC_MODES, get("dm")) ? get("dm") : "img";
     S.docQ = resOf(DOC_Q, get("dq"), DOC_Q_DEF).id;
     if(w==="custom" || S.dpages){ const dp = Math.round(+get("dp")); if(dp >= 1) S.dpages = Math.min(DOC_MAX, dp); else if(w==="custom") S.dpages = 0; }   // a link's own pages, on Custom or on Read documents
@@ -5928,9 +6091,8 @@ function applyHash(){
     const specs = [parseSpec(k=> q.get(k), S.models[0])];
     for(let k = 2; k <= MODEL_MAX; k++) if(findModel(q.get("m" + k))) specs.push(parseSpec(key=> q.get(key + k), S.models[specs.length] || DEFAULT_SPEC));
     /* a link for the other sizer: the same settings, on its page */
-    if((q.get("sz")==="vis" || (q.get("sz")===null && specs.some(visSpec)) ? "vis" : "llm")!==PAGE_SIZER){
-      location.replace(pageUrl(OTHER_SIZER) + location.hash); return false;
-    }
+    const sz = q.get("sz"), home = own(SIZERS, sz) ? sz : sz!==null ? "llm" : specs.some(visSpec) ? "vis" : specs.some(agtSpec) ? "agt" : "llm";
+    if(home!==PAGE_SIZER){ location.replace(pageUrl(home) + location.hash); return false; }
     S.models = specs;
     S.edit = Math.min(specs.length, Math.max(1, Math.round(+q.get("e")) || 1)) - 1;
     useSpec(S.models[S.edit]);
@@ -6071,7 +6233,7 @@ function buildSummary(){
   const dec = fits ? decodeInfo(a, !!systemOf(a.g)) : null;   // the video feeds' decode, as the page's tile
   if(dec) stats.push(["Video decode", dec.v, dec.sub.replace(/<br>/g, "; ")]);
   const fromTraffic = tf ? ` · estimated from ${commas(tf.people)} people × ${tf.req} requests a day over ${tf.hours} hours, busiest hour ${tf.peak}× the average` : "";
-  const lengths = w => `${commas(w.prompt)}-token prompts${imgsOf(w) ? ` with ${imgsOf(w)} image${imgsOf(w)===1 ? "" : "s"} at ${imgRes().res} (${commas(imgTok(w))} more tokens)` : ""}${docPages(w) ? ` with ${commas(w.dpages)}-page documents read ${DOC_MODES[docImg() ? S.docMode : "txt"].toLowerCase()}${docImg() ? ` at ${docQ().n.split(": ")[1]}` : ""}${docReqs(w) > 1 ? `, ${commas(docPages(w))} pages a request` : ""} (${commas(docTok(w))} more tokens)` : ""}${vidGroups(w) ? ` with ${w.vwin} s of video every ${w.vstride} s, ${w.vfps} frames a second at ${vidRes().n} (${commas(vidTok(w))} more tokens)` : ""}, ${commas(w.reply)}-token replies`
+  const lengths = w => `${commas(w.prompt)}-token prompts${runOn(w) ? ` to start a run of ${commas(w.steps)} steps, each reading ${commas(w.aadd)} tokens from a tool that takes ${w.atool} s (${commas(Math.round(runOf(w).mean))} tokens of context on average, ${commas(Math.round(runOf(w).max))} at most${runOf(w).comp ? `, compacted ${runOf(w).comp===1 ? "once" : `${runOf(w).comp} times`}` : ""}); a run is given ${w.amin} min` : ""}${imgsOf(w) ? ` with ${imgsOf(w)} image${imgsOf(w)===1 ? "" : "s"} at ${imgRes().res} (${commas(imgTok(w))} more tokens)` : ""}${docPages(w) ? ` with ${commas(w.dpages)}-page documents read ${DOC_MODES[docImg() ? S.docMode : "txt"].toLowerCase()}${docImg() ? ` at ${docQ().n.split(": ")[1]}` : ""}${docReqs(w) > 1 ? `, ${commas(docPages(w))} pages a request` : ""} (${commas(docTok(w))} more tokens)` : ""}${vidGroups(w) ? ` with ${w.vwin} s of video every ${w.vstride} s, ${w.vfps} frames a second at ${vidRes().n} (${commas(vidTok(w))} more tokens)` : ""}, ${commas(w.reply)}-token replies`
                  + (S.thinking ? `, ${commas(S.thinking)} thinking tokens per reply, ${S.seeThink ? "shown" : "not shown"} to users` : "")
                  + (promptParts(w).fresh < promptParts(w).P ? ` (${commas(promptParts(w).fresh)} new per request, the rest cached)` : "");
   const inputs = [
@@ -6133,7 +6295,8 @@ function buildSummary(){
   ];
   if(mixed()) notes.push(`The workloads share the same copies of the model, each copy taking them in the same proportions. Memory adds up across them, with each workload's own shared system prompt stored once per GPU; every user streams at the same speed; first token is the slowest workload's, and the speed goal is checked against it. Every workload's prompts join one queue, so each first-token time is the same average wait for prompts ahead plus the time to read that workload's own prompt.`);
   [...new Set(gs.map(w=> WORKLOADS[w.workload].short).filter(Boolean))].forEach(s=> notes.push(s));
-  if(S.thinking) notes.push(S.seeThink
+  if(allRuns()) notes.push(`An agent run is sized a step at a time: each step's prompt is the run's average context, of which only the tool's result is new; memory holds every run in progress, each counted between its average and its longest context; a run waiting on a tool holds memory but takes no part in the engine's steps. A run's time is its steps × (the model's time on a step + the tool's). Tool time and step counts are as entered: measure them on real runs. KV cache moved off the GPUs while a tool runs is not modeled.`);
+  if(S.thinking && !allRuns()) notes.push(S.seeThink
     ? `Users see the thinking stream, so the speed goal's wait is judged to the first token, which for a thinking model is the start of its thinking. The answer starts once the thinking is done.`
     : `Users don't see the thinking, so the speed goal's wait is judged to the start of the answer, after the thinking: within ${goalNow().ans} s for this goal, a limit of the estimator's own.`);
   if(dec) notes.push(`Video decode: every frame each camera sends is decoded before any is sampled, ${CAM_FPS} a second per feed at ${camRes().n}. `
@@ -6271,6 +6434,9 @@ if(!TOP && window.claude && typeof window.claude.use==="function")
 /* ---------------- tooltips ---------------- */
 const TIPS = {
   decode:"A camera's feed is decoded before any frame is sampled from it, and with H.264 or HEVC that means every frame the camera sends: cameras × 30 frames a second at the camera's resolution. The tile says where it runs, and the server is sized for it. On the GPUs: their hardware decoders (NVDEC), where NVIDIA lists them for the board, at NVIDIA's indicative rate per decoder (771 frames a second of 1080p on H200, 903 on L4, 1,872 on B200), planned to 70% of it. On the CPUs: software decode at an assumed 240 frames a second of 1080p per core, and those cores are added to the server's CPUs, in steps of 8. Ingest server: the cores would take a server past 256 in all, or it is a whole 8-GPU system whose CPUs aren't sized here, so decode goes on a separate server of about the cores shown. Decoding on the GPUs needs the serving stack to use NVDEC (NVIDIA Dynamo does; plain vLLM decodes on the CPU), and decoded frames take some GPU memory that isn't counted.",
+  run:"An agent works through a task in steps. Each step is one request: the whole context so far goes in, a tool call or part of the answer comes out, the tool runs, and its result is added for the next step. Starting context is the system prompt, the tool definitions and the task; every step adds what the tool returned (Read per step) and what the model wrote (Written per step; thinking is not kept). A step's prompt is taken at the run's average context, of which only the new part is read: the tool result, plus the start once a run. Memory holds every run in progress; they are at different points, so each is counted at the average plus two standard errors for the runs on a copy, never above the longest. Between steps a run waits on its tool: it keeps its cache but takes no part in the engine's steps, so the batch is the share of runs in the model at once. At the limit (Compact at, or what the model's context leaves) the model writes a summary, taken as 4,000 tokens, and the run carries on from the start plus that; the summary is then read as new. With prompt caching off, every step reads its whole context again, as a framework that rewrites its history forces. Not modeled: KV cache moved off the GPUs while a tool runs, and agents that call several models.",
+  runTime:"How long one run takes: its steps × (a step's time in the model + its time in tools). A step in the model is the wait for the first token plus the thinking and the text written, at the speed per run. The goal is judged at the cautious end of the estimate. Tool time is yours to enter and no hardware changes it.",
+  runsHour:"Runs finished each hour with this many in progress at once: steps finished a second ÷ the steps in a run × 3,600. The share of runs in the model at once is what loads the GPUs; the rest are waiting on tools and hold only memory.",
   docs:"A model never reads a file. Software in front of it turns each page into an image (rendered, as if printed), into text (parsed out of the file, or by OCR), or into both, and the request carries those. As images: each page costs what an image of that size does on the model, and tables, stamps, handwriting and layout are kept; scans have nothing else to offer. As text: 700 tokens a page, a full page of print (an assumption: real pages run from about 200 to 1,500), far cheaper but the layout is lost. As both: the two added, as the hosted assistants generally do. Page quality is the size a page is rendered at, a letter page at so many dots an inch; a model with a low limit on an image scales the page down, which the line under the inputs says. A document that outgrows the context is split into requests of as many pages as fit. Pages are read in full on every request. Each concurrent user is one document in progress. Parsing, rendering and OCR run on CPUs and are not sized.",
   pages:"Pages read each minute by the workloads that read documents, at the number in progress at once: requests finished a second × the pages in each × 60. It follows from the first token and the reply's length, so shorter answers raise it. A document split over several requests counts once it is all read.",
   keepsUp:"Each camera sends a window, its last few seconds of video, on its own clock. It keeps up when a window is answered (first token, then the reply at the speed per user) before the next one arrives. Judged at the cautious end of both estimates, as the speed goal is: first token at its slow end, speed at its low end. Yes = it does even then; Barely = it does on the estimate but not at the cautious end; No = windows arrive faster than they are answered, so the camera falls behind and skips to the newest window.",
@@ -6346,6 +6512,9 @@ const TIPS = {
 const TIPS_PLAIN = {
   decode:"Each camera sends compressed video, and it has to be unpacked before the model can look at any frame: all 30 frames a second from every camera, not only the few the model reads. This says where that work can run: on the graphics cards' built-in video decoders, on the server's processors, or on a separate server when it is too much for either. Processors are added to the server when the work lands on them.",
   keepsUp:"Whether the answer about one piece of video comes back before the next piece arrives. Yes means it does with room to spare. Barely means it probably does, but too closely to count on. No means video arrives faster than it can be answered, so the system falls further and further behind.",
+  run:"An agent does a task in steps: it reads everything so far, decides what to do, uses a tool, reads the result, and repeats. So the text it carries grows with every step. Enter how many steps a typical task takes, how much each tool result adds, and how long the tools take. The page works out how big a run gets, how much memory all the runs in progress need, and how long a whole run takes. Count every agent working at the same moment, sub-agents included.",
+  runTime:"How long one whole task takes: the model's time on every step plus the time spent in tools. More or faster GPUs shorten the model's part only.",
+  runsHour:"How many whole tasks finish in an hour with this many agents working at once.",
   docs:"A model can't open a file. Software in front of it turns each page into a picture, into plain text, or into both. Pictures keep tables, stamps and handwriting but cost more to read; text is cheap but loses the layout; scans can only go in as pictures. Page quality is how sharp the picture of a page is: raise it for small print. Each concurrent user is one document being read.",
   video:"A live video feed is sent to the model a piece at a time: every few seconds, the last few seconds of video and a question. More seconds, more frames a second or bigger frames all mean more for the model to read each time. With a speed goal set, the page checks that each piece is answered before the next one arrives. Each camera is one feed. Check every sets how soon you hear of an event; Look back sets the longest event one look can catch.",
   img:"How many pictures come with each request, and what kind they are (a screenshot, a scanned page, a photo). The model turns each picture into tokens, as if it were extra text in the prompt, so pictures take memory and add to the wait for a first reply. Bigger pictures usually mean more tokens. Video and audio are not covered.",

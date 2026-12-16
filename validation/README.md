@@ -103,4 +103,4 @@ Speed per user, the same 295 points:
 
 1.0.3's median looked close because two errors cancelled: decode constants that ran slow, and prompt load left out, which ran fast; with 5K–8K-token prompts it promised up to 1.9 × the measured speed. 1.1.0 added the prompt load and erred safe, but most of its remaining error was prompt reading 1.9–2.5 × too slow, from the derated compute figures, which it also charged against everyone's streaming. 1.2.0 shows the central estimate, accurate to within the ranges above, and keeps 1.1.0's caution where it matters, in the goal check.
 
-`vision-page.mjs` writes `vision.html` (the vision estimator) from `index.html`; run it after every change to `index.html`. With `--check` it only reports whether `vision.html` is up to date.
+`vision-page.mjs` writes `vision.html` (the vision estimator) and `agents.html` (the agent estimator) from `index.html`; run it after every change to `index.html`. With `--check` it only reports whether both are up to date.
